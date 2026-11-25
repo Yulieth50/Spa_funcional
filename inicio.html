@@ -1649,9 +1649,9 @@ function doCheckout(){
   window.location.href = 'checkout.html';
 }
 
-// La tabla clientes puede llamar "email" o "correo" a la columna del correo: se prueban las dos
+// La tabla clientes usa "email" para el correo
 async function buscarClientePorCorreo(correo){
-  for(const col of ['email','correo']){
+  for(const col of ['email']){
     const { data, error } = await supabaseClient.from('clientes').select('id').eq(col, correo).limit(1);
     if(!error && data && data[0]) return { data: data[0], error: null };
   }
@@ -1659,7 +1659,7 @@ async function buscarClientePorCorreo(correo){
 }
 async function crearClienteConCorreo(nombre, correo, telefono){
   let ultimo = null;
-  for(const col of ['email','correo']){
+  for(const col of ['email']){
     const fila = { nombre, telefono: telefono || null };
     fila[col] = correo;
     const { data, error } = await supabaseClient.from('clientes').insert(fila).select('id').single();
@@ -2769,13 +2769,22 @@ async function getServicioId(nombre){
     return aprox ? aprox.id : null;
   }catch(e){ console.error('Supabase (servicios):', e); return null; }
 }
-async function getEmpleadoId(nombre){
-  if(!nombre || nombre === 'Sin preferencia') return null;
-  try{
-    const { data } = await supabaseClient.from('empleados').select('id').eq('nombre', nombre).maybeSingle();
-    return data ? data.id : null;
-  }catch(e){ console.error('Supabase (empleados):', e); return null; }
+async function getEmpleadoId(estilista) {
+  if (!estilista || estilista === 'Sin preferencia' || estilista === 'Sin asignar') return null;
+  if (!isNaN(estilista)) return parseInt(estilista);
+
+  // 1. Busca exacto
+  let { data } = await supabaseClient.from('empleados').select('id').eq('nombre', estilista).maybeSingle();
+  if (data) return data.id;
+
+  // 2. Si no lo encuentra por tilde o apellido, busca solo por primer nombre
+  const primerNombre = String(estilista).split(' ')[0];
+  let { data: data2 } = await supabaseClient.from('empleados').select('id').ilike('nombre', '%' + primerNombre + '%').maybeSingle();
+  if (data2) return data2.id;
+
+  return null;
 }
+
 async function asignarEstilistaDisponible(fechaISO, horaISO){
   try{
     await ensureHorariosCargados();
