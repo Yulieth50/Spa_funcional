@@ -5,7 +5,7 @@ function Layout() {
   return (
     <>
       <header className="site-header">
-        <Link className="brand" to="/">Lili Stilo <span>SPA</span></Link>
+        <Link className="brand" to="/">Spa Lili Stilo</Link>
         <nav aria-label="Navegación principal">
           <Link to="/servicios">Servicios</Link>
           <Link to="/carrito">Carrito</Link>
@@ -21,7 +21,7 @@ function Layout() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-      <footer>Lili Stilo SPA · Belleza y bienestar</footer>
+      <footer>Spa Lili Stilo · Belleza y bienestar</footer>
     </>
   );
 }

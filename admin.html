@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lili Stilo SPA — Administradora</title>
+<title>Spa Lili Stilo — Administradora</title>
 <link rel="icon" href="img/favicon.png">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
@@ -382,14 +382,14 @@ input[type=time]::-webkit-calendar-picker-indicator{margin-left:0;padding:0}
 <script src="tema.js"></script>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img src="img/Rol/logo2.png" alt=""><div class="splash-name">Lili Stilo SPA</div><div class="splash-bar"></div></div>
+<div id="splash" aria-hidden="true"><img src="img/Rol/logo2.png" alt=""><div class="splash-name">Spa Lili Stilo</div><div class="splash-bar"></div></div>
 
 <div id="login-screen">
   <div class="login-shell">
     <div class="login-brand-panel">
       <div class="login-brand-content">
-        <img src="img/Rol/logo2.png" alt="Lili Stilo SPA" class="login-brand-mark">
-        <p class="login-brand-name">Lili Stilo SPA</p>
+        <img src="img/Rol/logo2.png" alt="Spa Lili Stilo" class="login-brand-mark">
+        <p class="login-brand-name">Spa Lili Stilo</p>
         <span class="login-brand-tag">Panel de administración</span>
         <h2 class="login-brand-quote">El negocio,<br><em>de un vistazo,</em><br>todos los días.</h2>
       </div>
@@ -426,8 +426,8 @@ input[type=time]::-webkit-calendar-picker-indicator{margin-left:0;padding:0}
 <div id="app" class="d-none">
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
-      <img src="img/Rol/logo2.png" alt="Lili Stilo SPA" class="sidebar-mark">
-      <span class="sidebar-name" id="sidebar-name">Lili Stilo SPA</span>
+      <img src="img/Rol/logo2.png" alt="Spa Lili Stilo" class="sidebar-mark">
+      <span class="sidebar-name" id="sidebar-name">Spa Lili Stilo</span>
     </div>
     <nav class="sidebar-nav" id="sidebar-nav"></nav>
     <div class="sidebar-foot">
@@ -646,7 +646,7 @@ const data = {
   auditoria: [],
   ventaLineas: [], // detalle real de servicios/productos vendidos, para los gráficos de reportes
   configuracion: {
-    nombreNegocio: 'Lili Stilo SPA', correoContacto: 'contacto@lilistilo.com',
+    nombreNegocio: 'Spa Lili Stilo', correoContacto: 'contacto@lilistilo.com',
     telefono: '+57 321 746 4430', direccion: 'Cra. 45 #12-30, Medellín',
     anticipoActivo: false, anticipoPorcentaje: 30, wompiPublicKey: '',
     fidelidadActivo: true, fidelidadUmbralBronce: 5, fidelidadUmbralPlata: 10, fidelidadUmbralOro: 20,
@@ -1600,7 +1600,7 @@ function actualizarPerfilTopbar(nombre){
   if(state.active === 'dashboard') document.getElementById('page-sub').textContent = pageMeta.dashboard.sub;
 }
 function actualizarNombreNegocio(nombre){
-  const n = (nombre || 'Lili Stilo SPA').trim();
+  const n = (nombre || 'Spa Lili Stilo').trim();
   window.nombreNegocioActual = n;
   const sidebarEl = document.getElementById('sidebar-name');
   if(sidebarEl) sidebarEl.textContent = n;
@@ -2466,7 +2466,7 @@ function exportReportePDF(){
   if(rows.length === 0){ showToast('No hay datos para exportar con estos filtros.'); return; }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
-  doc.setFontSize(14); doc.text((window.nombreNegocioActual || 'Lili Stilo SPA') + ' — Reporte de ventas', 14, 16);
+  doc.setFontSize(14); doc.text((window.nombreNegocioActual || 'Spa Lili Stilo') + ' — Reporte de ventas', 14, 16);
   doc.setFontSize(9); doc.text(`Generado: ${new Date().toLocaleDateString('es-CO')}`, 14, 22);
   const head = [['ID','Cliente','Servicio/Producto','Estilista','Método','Fecha','Total']];
   const body = rows.map(v=>[v.id, v.client, v.items, v.staff, v.method, v.date, v.total]);
@@ -2730,7 +2730,7 @@ function showUndoToast(msg, undoFn){
   <div class="ai-head">
     <div class="ai-head-avatar">✨</div>
     <div>
-      <div class="ai-head-title">Asistente Lili Stilo</div>
+      <div class="ai-head-title">Asistente Spa Lili Stilo</div>
       <div class="ai-head-sub">Panel Administradora</div>
     </div>
     <button class="ai-close" onclick="toggleAssistant(event)">&times;</button>

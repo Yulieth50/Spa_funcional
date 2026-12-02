@@ -1,4 +1,4 @@
-/* Lili Stilo SPA — modo día / modo noche (compartido por todas las páginas).
+/* Spa Lili Stilo — modo día / modo noche (compartido por todas las páginas).
    La elección se guarda en el navegador y se respeta en inicio, carrito, checkout, admin y trabajadora. */
 (function(){
   var CLAVE = 'liliTema';

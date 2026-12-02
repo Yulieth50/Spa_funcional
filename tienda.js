@@ -1,4 +1,4 @@
-/* Lili Stilo SPA — utilidades compartidas del carrito (carrito.html y checkout.html).
+/* Spa Lili Stilo — utilidades compartidas del carrito (carrito.html y checkout.html).
    El carrito vive en el navegador (localStorage "carritoLili") y es el mismo que llena inicio.html. */
 const CLAVE_CARRITO = 'carritoLili';
 const WA_TIENDA = '573217464430'; // +57 321 746 4430
