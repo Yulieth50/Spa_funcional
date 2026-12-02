@@ -2732,27 +2732,32 @@ function prevStep(from){if(from>1)goStep(from-1)}
 /* ---------------- Supabase: helpers de citas ---------------- */
 async function getOrCreateClienteId(nombre, email, telefono){
   try{
-    // 1. Primero busca por TELEFONO, que es lo que siempre tienes
-    if(telefono){
-      const { data: porTel } = await supabaseClient
-        .from('clientes').select('id').eq('telefono', telefono).maybeSingle();
-      if(porTel) return porTel.id;
-    }
-    // 2. Si no, busca por EMAIL, solo si tiene email
-    if(email){
-      const { data: porEmail } = await supabaseClient
-        .from('clientes').select('id').eq('email', email).maybeSingle();
-      if(porEmail) return porEmail.id;
-    }
-    // 3. Si no existe, lo crea
+    const telefonoLimpio = String(telefono || '').trim();
+    const emailLimpio = String(email || '').trim().toLowerCase();
+    const buscarCliente = async () => {
+      if(telefonoLimpio){
+        const { data, error } = await supabaseClient.from('clientes')
+          .select('id').eq('telefono', telefonoLimpio).limit(1).maybeSingle();
+        if(error) console.error('Error buscando clienta por teléfono:', error);
+        if(data) return data.id;
+      }
+      if(emailLimpio){
+        const { data, error } = await supabaseClient.from('clientes')
+          .select('id').ilike('email', emailLimpio).limit(1).maybeSingle();
+        if(error) console.error('Error buscando clienta por correo:', error);
+        if(data) return data.id;
+      }
+      return null;
+    };
+    const existente = await buscarCliente();
+    if(existente) return existente;
+
     const { data: creado, error } = await supabaseClient
-      .from('clientes').insert({ nombre, email: email || null, telefono: telefono || null })
+      .from('clientes').insert({ nombre, email: emailLimpio || null, telefono: telefonoLimpio || null })
       .select('id').single();
     if(error){
-      // Si falló porque ya existía, lo busca otra vez y lo devuelve
-      const { data: reintento } = await supabaseClient
-        .from('clientes').select('id').eq('telefono', telefono).maybeSingle();
-      if(reintento) return reintento.id;
+      const reintento = await buscarCliente();
+      if(reintento) return reintento;
       console.error('Error creando cliente:', error);
       return null;
     }
