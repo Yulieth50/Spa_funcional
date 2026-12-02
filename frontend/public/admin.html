@@ -175,6 +175,8 @@ tr.row-selected{background:var(--rose-pale)}
 .badge-confirmada{background:var(--success-bg);color:var(--success)}
 .badge-enproceso{background:var(--warn-bg);color:var(--warn)}
 .badge-pendiente{background:var(--info-bg);color:var(--info)}
+.badge-completada{background:var(--success-bg);color:var(--success)}
+.badge-cancelada{background:rgba(192,57,43,.1);color:#c0392b}
 .badge-activa{background:var(--success-bg);color:var(--success)}
 .badge-descanso{background:#eee;color:#888}
 .badge-vencida{background:rgba(192,57,43,.1);color:#c0392b}
@@ -1494,7 +1496,7 @@ const listSections = {
   citas: {
     title:'Citas', subtitle:'Gestiona todas las citas agendadas', addLabel:'Nueva cita',
     columns:[{key:'fecha',label:'Fecha'},{key:'time',label:'Hora'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'staff',label:'Empleada'},{key:'status',label:'Estado',badge:true,cycle:true},{key:'pago',label:'Pago', render: c => c.pago==='No requerido' ? '<span style="color:var(--text-soft);font-size:12px">—</span>' : `${badge(c.pago)}${c.pagoMonto?` <span style="font-size:11px;color:var(--text-soft)">${c.pagoMonto}</span>`:''}`}],
-    formFields:[{key:'dateISO',label:'Fecha',type:'date'},{key:'time',label:'Hora (ej: 11:00 AM)'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'staff',label:'Empleada'},{key:'status',label:'Estado',type:'select',options:['Confirmada','En proceso','Pendiente']}],
+    formFields:[{key:'dateISO',label:'Fecha',type:'date'},{key:'time',label:'Hora (ej: 11:00 AM)'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'staff',label:'Empleada'},{key:'status',label:'Estado',type:'select',options:['Confirmada','En proceso','Pendiente','Completada','Cancelada']}],
     searchKeys:['client','service','staff'], filterKey:'status', filterLabel:'Estado'
   },
   clientes: {
@@ -1569,6 +1571,13 @@ function initApp(){
     setActive('dashboard');
     buildNotifications();
   });
+  try{
+    supabaseClient.channel('admin-citas')
+      .on('postgres_changes', { event:'*', schema:'public', table:'citas' }, () => loadCitasFromSupabase())
+      .subscribe();
+  }catch(e){ console.warn('Realtime no disponible para citas:', e); }
+  setInterval(loadCitasFromSupabase, 60000);
+  window.addEventListener('focus', loadCitasFromSupabase);
 }
 function renderDashboardSkeleton(){
   document.getElementById('page-dashboard').innerHTML = `
@@ -1674,7 +1683,7 @@ function renderPage(key){
 }
 
 let citasView = 'table';
-const KANBAN_STATUSES = ['Pendiente','Confirmada','En proceso'];
+const KANBAN_STATUSES = ['Pendiente','Confirmada','En proceso','Completada','Cancelada'];
 function setCitasView(v){ citasView = v; renderPage('citas'); }
 
 function renderListPage(key){
@@ -1919,7 +1928,7 @@ function staffColor(name){
   return STAFF_PALETTE[Math.abs(hash) % STAFF_PALETTE.length];
 }
 function badge(status){
-  const map = {'Confirmada':'confirmada','En proceso':'enproceso','Pendiente':'pendiente','Activa':'activa','Descanso':'descanso','Vigente':'activa','Vencida':'vencida','Sin promoción':'descanso','Normal':'activa','Bajo':'pendiente','Agotado':'vencida','Aprobado':'activa','Rechazado':'vencida','No requerido':'descanso'};
+  const map = {'Confirmada':'confirmada','En proceso':'enproceso','Pendiente':'pendiente','Completada':'completada','Cancelada':'cancelada','Activa':'activa','Descanso':'descanso','Vigente':'activa','Vencida':'vencida','Sin promoción':'descanso','Normal':'activa','Bajo':'pendiente','Agotado':'vencida','Aprobado':'activa','Rechazado':'vencida','No requerido':'descanso'};
   return `<span class="badge-pill badge-${map[status]||'pendiente'}">${status}</span>`;
 }
 function markInvalid(id, invalid){

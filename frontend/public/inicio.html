@@ -2773,16 +2773,13 @@ async function getEmpleadoId(estilista) {
   if (!estilista || estilista === 'Sin preferencia' || estilista === 'Sin asignar') return null;
   if (!isNaN(estilista)) return parseInt(estilista);
 
-  // 1. Busca exacto
-  let { data } = await supabaseClient.from('empleados').select('id').eq('nombre', estilista).maybeSingle();
-  if (data) return data.id;
-
-  // 2. Si no lo encuentra por tilde o apellido, busca solo por primer nombre
-  const primerNombre = String(estilista).split(' ')[0];
-  let { data: data2 } = await supabaseClient.from('empleados').select('id').ilike('nombre', '%' + primerNombre + '%').maybeSingle();
-  if (data2) return data2.id;
-
-  return null;
+  const { data: empleados, error } = await supabaseClient.from('empleados').select('id, nombre');
+  if(error){ console.error('Error buscando empleada para la cita:', error); return null; }
+  const normalizar = nombre => String(nombre || '').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const nombreBuscado = normalizar(estilista);
+  const coincidencias = (empleados || []).filter(e => normalizar(e.nombre) === nombreBuscado);
+  return coincidencias.length === 1 ? coincidencias[0].id : null;
 }
 
 async function asignarEstilistaDisponible(fechaISO, horaISO){
@@ -2822,6 +2819,7 @@ async function syncCitaToSupabase(s, isUpdate){
     empleadoId = await asignarEstilistaDisponible(s.dateISO, s.timeISO);
     if(!empleadoId) return { ok:false, motivo:'sin_cupo' };
   }
+  if(!empleadoId) return { ok:false, motivo:'error' };
 
   const payload = {
     cliente_id: clienteId, empleado_id: empleadoId, servicio_id: servicioId,

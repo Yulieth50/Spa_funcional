@@ -170,6 +170,8 @@ tr.row-selected{background:var(--rose-pale)}
 .badge-confirmada{background:var(--success-bg);color:var(--success)}
 .badge-enproceso{background:var(--warn-bg);color:var(--warn)}
 .badge-pendiente{background:var(--info-bg);color:var(--info)}
+.badge-completada{background:var(--success-bg);color:var(--success)}
+.badge-cancelada{background:rgba(192,57,43,.1);color:#c0392b}
 table.tbl{font-size:13.5px}
 table.tbl tbody tr{transition:background .15s}
 table.tbl tbody tr:hover{background:var(--rose-pale)}
@@ -595,7 +597,7 @@ const listSections = {
   citas: {
     title:'Mis Citas', subtitle:'Todas tus citas agendadas', addLabel:'Nueva cita',
     columns:[{key:'fecha',label:'Fecha'},{key:'time',label:'Hora'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'status',label:'Estado',badge:true,cycle:true}],
-    formFields:[{key:'dateISO',label:'Fecha',type:'date'},{key:'time',label:'Hora (ej: 11:00 AM)'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'status',label:'Estado',type:'select',options:['Confirmada','En proceso','Pendiente']}],
+    formFields:[{key:'dateISO',label:'Fecha',type:'date'},{key:'time',label:'Hora (ej: 11:00 AM)'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'status',label:'Estado',type:'select',options:['Confirmada','En proceso','Pendiente','Completada','Cancelada']}],
     searchKeys:['client','service'], filterKey:'status', filterLabel:'Estado'
   },
   clientes: {
@@ -678,8 +680,9 @@ async function cargarPerfilEmpleada(){
       const { data: todas } = await supabaseClient.from('empleados').select('id, nombre, especialidad');
       const norm = x => String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
       const n = norm(nombre);
-      emp = (todas||[]).find(e => norm(e.nombre) === n)
-         || (todas||[]).find(e => n && norm(e.nombre) && (norm(e.nombre).startsWith(n) || n.startsWith(norm(e.nombre)))) || null;
+      const exact = (todas||[]).find(e => norm(e.nombre) === n);
+      const partial = n ? (todas||[]).filter(e => norm(e.nombre) && (norm(e.nombre).startsWith(n) || n.startsWith(norm(e.nombre)))) : [];
+      emp = exact || (partial.length === 1 ? partial[0] : null);
     }
     if(emp){
       miEmpleadoId = emp.id;
@@ -992,9 +995,18 @@ function initApp(){
   setInterval(() => {
     if(state.active === 'dashboard') renderDashboard();
     buildNotifications();
+    loadMisCitasFromSupabase();
     loadMiTurnoFromSupabase(); // trae los cambios de horario que haga la administradora
   }, 60000);
-  window.addEventListener('focus', () => loadMiTurnoFromSupabase());
+  window.addEventListener('focus', () => {
+    loadMisCitasFromSupabase();
+    loadMiTurnoFromSupabase();
+  });
+  try{
+    supabaseClient.channel('mis-citas')
+      .on('postgres_changes', { event:'*', schema:'public', table:'citas' }, () => loadMisCitasFromSupabase())
+      .subscribe();
+  }catch(e){ console.warn('Realtime no disponible para citas:', e); }
   // Si la base de datos tiene activado Realtime para turnos_empleadas, el horario cambia al instante
   try{
     supabaseClient.channel('mis-turnos')
@@ -1064,7 +1076,7 @@ function renderPage(key){
 }
 
 let citasView = 'table';
-const KANBAN_STATUSES = ['Pendiente','Confirmada','En proceso'];
+const KANBAN_STATUSES = ['Pendiente','Confirmada','En proceso','Completada','Cancelada'];
 function setCitasView(v){ citasView = v; renderPage('citas'); }
 
 function renderListPage(key){
@@ -1258,7 +1270,7 @@ function cycleStatus(key, i){
   }
 }
 function badge(status){
-  const map = {'Confirmada':'confirmada','En proceso':'enproceso','Pendiente':'pendiente','Normal':'activa','Bajo':'pendiente','Agotado':'vencida'};
+  const map = {'Confirmada':'confirmada','En proceso':'enproceso','Pendiente':'pendiente','Completada':'completada','Cancelada':'cancelada','Normal':'activa','Bajo':'pendiente','Agotado':'vencida'};
   return `<span class="badge-pill badge-${map[status]||'pendiente'}">${status}</span>`;
 }
 function refreshStockStatuses(){
