@@ -2273,14 +2273,15 @@ let estilistasCargadas = false;
 async function loadEstilistasOptions(){
   if(estilistasCargadas) return;
   try{
-    const { data: rows, error } = await supabaseClient.from('empleados').select('nombre, estado').order('nombre');
-    if(error || !rows || rows.length === 0) return; // se conserva la lista fija de respaldo del HTML
+    const { data: rows, error } = await supabaseClient.from('empleados').select('id, nombre, estado').order('nombre');
+    if(error){ console.error('Error cargando opciones de estilista:', error); return; }
+    if(!rows || rows.length === 0) return; // se conserva la lista fija de respaldo del HTML
     const activos = rows.filter(r => !r.estado || r.estado === 'Activa');
     if(!activos.length) return;
     const sel = document.getElementById('estilista-sel');
     const prev = sel.value;
     sel.innerHTML = `<option value="Sin preferencia">Sin preferencia</option>` +
-      activos.map(r => `<option>${escapeHtml(r.nombre)}</option>`).join('');
+      activos.map(r => `<option value="${escapeHtml(r.nombre)}" data-empleado-id="${escapeHtml(r.id)}">${escapeHtml(r.nombre)}</option>`).join('');
     sel.value = [...sel.options].some(o=>o.value===prev) ? prev : 'Sin preferencia';
     estilistasCargadas = true;
   }catch(e){ console.error('Supabase (empleados, opciones de estilista):', e); }
@@ -2771,6 +2772,11 @@ async function getServicioId(nombre){
 }
 async function getEmpleadoId(estilista) {
   if (!estilista || estilista === 'Sin preferencia' || estilista === 'Sin asignar') return null;
+  const selector = document.getElementById('estilista-sel');
+  if(selector && selector.value === estilista){
+    const empleadoId = selector.options[selector.selectedIndex]?.dataset.empleadoId;
+    if(empleadoId) return !isNaN(empleadoId) ? parseInt(empleadoId, 10) : empleadoId;
+  }
   if (!isNaN(estilista)) return parseInt(estilista);
 
   const { data: empleados, error } = await supabaseClient.from('empleados').select('id, nombre');
@@ -2779,7 +2785,12 @@ async function getEmpleadoId(estilista) {
     .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const nombreBuscado = normalizar(estilista);
   const coincidencias = (empleados || []).filter(e => normalizar(e.nombre) === nombreBuscado);
-  return coincidencias.length === 1 ? coincidencias[0].id : null;
+  if(coincidencias.length === 1) return coincidencias[0].id;
+  if(coincidencias.length > 1) return null;
+
+  const primerNombre = nombreBuscado.split(' ')[0];
+  const aproximadas = (empleados || []).filter(e => normalizar(e.nombre).split(' ')[0] === primerNombre);
+  return aproximadas.length === 1 ? aproximadas[0].id : null;
 }
 
 async function asignarEstilistaDisponible(fechaISO, horaISO){
@@ -2819,7 +2830,10 @@ async function syncCitaToSupabase(s, isUpdate){
     empleadoId = await asignarEstilistaDisponible(s.dateISO, s.timeISO);
     if(!empleadoId) return { ok:false, motivo:'sin_cupo' };
   }
-  if(!empleadoId) return { ok:false, motivo:'error' };
+  if(!empleadoId){
+    console.error('No se pudo asociar la estilista seleccionada con un registro de empleados:', s.estilista);
+    return { ok:false, motivo:'empleada_no_encontrada' };
+  }
 
   const payload = {
     cliente_id: clienteId, empleado_id: empleadoId, servicio_id: servicioId,
@@ -2909,6 +2923,8 @@ async function confirmarCita(){
       showToast('Ese horario ya fue tomado por otra clienta. Elige otro, por favor.');
       renderTimeSlotsForSelectedDate(); // refresca la grilla para que ya no se pueda seleccionar
       bState.time = ''; bState.timeISO = '';
+    } else if(resultado.motivo === 'empleada_no_encontrada'){
+      showToast('No pudimos identificar la estilista seleccionada. Actualiza la página y vuelve a elegirla.');
     } else {
       showToast(pagoInfo.pago_estado === 'No requerido'
         ? 'No pudimos guardar tu cita en el sistema. Por favor escríbenos por WhatsApp para confirmarla manualmente.'
