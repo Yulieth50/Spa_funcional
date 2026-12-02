@@ -2,7 +2,8 @@
   "name": "spa-funcional",
   "private": true,
   "scripts": {
-    "dev": "npm --prefix frontend run dev --",
+    "dev": "npm --prefix frontend run dev:legacy",
+    "dev:react": "npm --prefix frontend run dev:react",
     "build": "npm --prefix frontend run build",
     "preview": "npm --prefix frontend run preview"
   }

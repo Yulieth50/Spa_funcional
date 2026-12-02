@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:react": "vite",
+    "dev:legacy": "vite --config vite.legacy.config.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },

@@ -255,7 +255,7 @@ export default function AdminPage() {
             <label>Marca<input name="marca" /></label>
             <label>Categoría<input name="categoria" /></label>
             <label>Presentación<input name="presentacion" /></label>
-            <label>Imagen<input name="imagen" placeholder="/Productos/imagen.png" /></label>
+            <label>Imagen<input name="imagen" placeholder="/img/Productos/imagen.png" /></label>
             <label>Precio<input name="precio" type="number" min="0" required /></label>
             <label>Existencias<input name="stock" type="number" min="0" required /></label>
             <button className="button" disabled={busy}>Agregar producto</button>

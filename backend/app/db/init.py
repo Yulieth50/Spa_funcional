@@ -14,14 +14,14 @@ SERVICES = [
 ]
 
 PRODUCTS = [
-    ("Shampoo Keratina Profesional", "TIGI Bed Head", "Capilar", "750 ml", "/Productos/Shampoo.png", 38_000),
-    ("Mascarilla Capilar Nutritiva", "Schwarzkopf", "Tratamiento", "500 ml", "/Productos/Mascarilla.png", 57_000),
-    ("Sérum Anti-frizz Perfector", "Redken", "Anti-frizz", "150 ml", "/Productos/Serumn.png", 40_000),
-    ("Esmalte Gel Permanente", "OPI", "Nail art", "15 ml", "/Productos/Esmalte.png", 23_000),
-    ("Aceite Capilar Marroquí", "Moroccanoil", "Capilar", "100 ml", "/Productos/Aceite.png", 62_000),
-    ("Crema Hidratante Facial SPF 50", "La Roche-Posay", "Facial", "40 ml", "/Productos/Crema.png", 78_000),
-    ("Tónico Anticaída Capilar", "Kérastase", "Capilar", "90 ml", "/Productos/Tonico.png", 85_000),
-    ("Kit Manicure Profesional", "Essie", "Nail care", "Set de esmaltes", "/Productos/Set-Pedicure.png", 95_000),
+    ("Shampoo Keratina Profesional", "TIGI Bed Head", "Capilar", "750 ml", "/img/Productos/Shampoo.png", 38_000),
+    ("Mascarilla Capilar Nutritiva", "Schwarzkopf", "Tratamiento", "500 ml", "/img/Productos/Mascarilla.png", 57_000),
+    ("Sérum Anti-frizz Perfector", "Redken", "Anti-frizz", "150 ml", "/img/Productos/Serumn.png", 40_000),
+    ("Esmalte Gel Permanente", "OPI", "Nail art", "15 ml", "/img/Productos/Esmalte.png", 23_000),
+    ("Aceite Capilar Marroquí", "Moroccanoil", "Capilar", "100 ml", "/img/Productos/Aceite.png", 62_000),
+    ("Crema Hidratante Facial SPF 50", "La Roche-Posay", "Facial", "40 ml", "/img/Productos/Crema.png", 78_000),
+    ("Tónico Anticaída Capilar", "Kérastase", "Capilar", "90 ml", "/img/Productos/Tonico.png", 85_000),
+    ("Kit Manicure Profesional", "Essie", "Nail care", "Set de esmaltes", "/img/Productos/Set-Pedicure.png", 95_000),
 ]
 
 

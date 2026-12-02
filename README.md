@@ -1,53 +1,13 @@
 # Spa Lili Stilo
 
-Aplicación web para la gestión del spa: catálogo de servicios y productos, carrito, pedidos, citas, cuentas de clientas y paneles de administración y trabajadoras.
+Sitio web del spa con catálogo de servicios y productos, carrito, compras, citas, cuentas de clientas y paneles de administración y trabajadoras.
 
-## Stack
+El proyecto conserva dos versiones:
 
-- **Frontend:** React 19 + TypeScript + Vite + React Router.
-- **Backend:** FastAPI + SQLAlchemy 2 + PostgreSQL.
-- **Autenticación:** JWT con contraseñas cifradas mediante Argon2.
-
-## Estructura
-
-```text
-frontend/
-  public/            Imágenes de productos y favicon
-  src/
-    api/             Cliente HTTP y llamadas al backend
-    auth/            Sesión y autenticación
-    cart/            Carrito persistente en localStorage
-    components/      Componentes reutilizables
-    pages/           Vistas de la SPA
-backend/
-  app/
-    api/routes/      Endpoints HTTP
-    core/            Configuración y seguridad
-    db/              Sesión, inicialización y creación de administradora
-    models/          Modelos SQLAlchemy
-    repositories/    Consultas de datos
-    schemas/         Contratos Pydantic
-    services/        Lógica de aplicación
-  .env.example
-  requirements.txt
-```
+- **Sitio original completo** en `frontend/public/` (HTML, CSS y JavaScript con Supabase). Es la versión que se sirve por defecto y la que tiene todas las funciones: imágenes, modo día/noche, mapa, WhatsApp, asistente virtual, carrito, checkout, panel de administración y panel de trabajadoras.
+- **Migración nueva** en `frontend/src/` (React + TypeScript) y `backend/` (FastAPI + SQLAlchemy + PostgreSQL). Está disponible para seguir migrando funciones por etapas.
 
 ## Desarrollo local
-
-### Backend
-
-1. Crear un entorno virtual dentro de `backend` e instalar `backend/requirements.txt`.
-2. Copiar `backend/.env.example` como `backend/.env`, configurar `DATABASE_URL` y reemplazar `JWT_SECRET` por un secreto privado.
-3. Desde `backend`, inicializar las tablas y el catálogo:
-   `.venv\Scripts\python.exe -m app.db.init`
-4. Crear la primera cuenta administrativa:
-   `.venv\Scripts\python.exe -m app.db.create_admin`
-5. Iniciar FastAPI:
-   `.venv\Scripts\python.exe -m uvicorn app.main:app --reload`
-
-La API queda disponible en `http://127.0.0.1:8000` y su documentación en `/docs`.
-
-### Frontend
 
 Desde la raíz del proyecto:
 
@@ -56,33 +16,68 @@ npm.cmd install --prefix frontend
 npm.cmd run dev
 ```
 
-También se puede ejecutar `npm.cmd run build` para comprobar la compilación. Vite reenvía `/api` a `http://127.0.0.1:8000`.
+Abre `http://127.0.0.1:5173/inicio.html`.
 
-## Rutas de la SPA
+| Página | URL |
+|---|---|
+| Inicio / clientas | `http://127.0.0.1:5173/inicio.html` |
+| Carrito | `http://127.0.0.1:5173/carrito.html` |
+| Checkout | `http://127.0.0.1:5173/checkout.html` |
+| Administración | `http://127.0.0.1:5173/admin.html` |
+| Trabajadoras | `http://127.0.0.1:5173/trabajadora.html` |
 
-- `/` — Inicio
-- `/servicios` — Catálogo de servicios
-- `/tienda` — Productos
-- `/carrito` — Carrito y registro de pedido
-- `/reservas` — Solicitud de cita
-- `/login` — Inicio de sesión y registro
-- `/cuenta` — Citas de la clienta
-- `/admin` — Panel de administración
-- `/trabajadora` — Panel de empleada
+### Migración React + FastAPI
 
-## Funcionalidad incluida
+Para ejecutar la SPA de la migración:
 
-- Catálogo público de servicios y productos.
-- Carrito persistente y registro de pedidos con validación de stock.
-- Solicitud de citas con selección de servicio, fecha y hora.
-- Registro e inicio de sesión con roles `cliente`, `admin` y `empleada`.
-- Panel de administración para servicios, productos, empleadas y citas.
-- Panel de trabajadora con sus citas asignadas.
-- Panel de clienta con su historial de citas.
+```powershell
+npm.cmd run dev:react
+```
 
-## Pendiente
+Para el backend:
 
-- Pago en línea con Wompi.
-- Disponibilidad avanzada y reprogramación de citas.
-- Reportes, reseñas, lista de espera, fidelidad, notificaciones y configuración del negocio.
-- Migración de datos existentes y módulos restantes.
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+La API queda en `http://127.0.0.1:8000` y su documentación en `/docs`.
+
+## Estructura
+
+```text
+frontend/
+  public/              Sitio original completo + imágenes en public/img/
+  src/                 SPA de la migración (React + TypeScript)
+  vite.legacy.config.ts
+  vite.config.ts
+backend/
+  app/
+    api/routes/        Endpoints HTTP
+    core/              Configuración y seguridad
+    db/                Sesión, inicialización y creación de administradora
+    models/            Modelos SQLAlchemy
+    repositories/      Consultas de datos
+    schemas/           Contratos Pydantic
+    services/          Lógica de aplicación
+  .env.example
+  requirements.txt
+```
+
+## Funciones del sitio original
+
+- Inicio con hero, espacios, servicios, productos, equipo, testimonios, FAQ, contacto y mapa.
+- Modo día/noche compartido por todas las páginas.
+- Carrito persistente y checkout con métodos de pago.
+- Registro e inicio de sesión de clientas.
+- Panel de clienta: citas, compras, favoritos, fidelidad, lista de espera, notificaciones y perfil.
+- Agendamiento con calendario, disponibilidad, estilista y anticipo.
+- Panel de administración: dashboard, citas, lista de espera, clientes, empleadas, horarios, servicios, productos, ventas, reportes, auditoría y configuración.
+- Panel de trabajadoras: dashboard, citas, clientes, servicios, productos, horario, reseñas y perfil.
+- Botones flotantes de WhatsApp y asistente virtual.
+
+## Compilación de la migración React
+
+```powershell
+npm.cmd run build
+```
