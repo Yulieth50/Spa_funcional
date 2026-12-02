@@ -1,0 +1,41 @@
+:root {
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+  color: #442b36;
+  background: #fffafc;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+a { color: #914c68; }
+.site-header {
+  align-items: center;
+  background: #fff;
+  border-bottom: 1px solid #f0e2e8;
+  display: flex;
+  justify-content: space-between;
+  padding: 1rem clamp(1rem, 5vw, 5rem);
+}
+.brand { color: #513447; font-size: 1.35rem; font-weight: 700; text-decoration: none; }
+.brand span { color: #ae6b85; font-size: .75rem; letter-spacing: .12em; }
+nav { display: flex; flex-wrap: wrap; gap: 1.2rem; }
+nav a { font-size: .9rem; text-decoration: none; }
+main { min-height: calc(100vh - 130px); }
+.hero, .message { margin: 0 auto; max-width: 900px; padding: 12vh 1.5rem; text-align: center; }
+.hero h1 { font-family: Georgia, serif; font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 400; }
+.hero > p:not(.eyebrow) { color: #806b76; margin: 0 auto 2rem; max-width: 36rem; }
+.eyebrow { color: #a45e79; font-size: .75rem; letter-spacing: .16em; text-transform: uppercase; }
+.button { background: #914c68; border-radius: 999px; color: white; display: inline-block; padding: .8rem 1.4rem; text-decoration: none; }
+.content { margin: auto; max-width: 1100px; padding: 4rem 1.5rem; }
+.content h1 { font-family: Georgia, serif; font-size: clamp(2rem, 4vw, 3rem); font-weight: 400; }
+.service-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 2rem; }
+.service-card { background: white; border: 1px solid #f0e2e8; border-radius: 1rem; padding: 1.4rem; }
+.service-card h2 { font-family: Georgia, serif; font-weight: 400; }
+.service-meta { align-items: center; border-top: 1px solid #f0e2e8; display: flex; justify-content: space-between; margin-top: 1.5rem; padding-top: 1rem; }
+.error { background: #fff0f0; border-radius: .5rem; color: #9c2929; padding: 1rem; }
+footer { border-top: 1px solid #f0e2e8; color: #806b76; font-size: .85rem; padding: 1.5rem; text-align: center; }
+@media (max-width: 700px) {
+  .site-header { align-items: flex-start; flex-direction: column; gap: .8rem; }
+  nav { gap: .7rem 1rem; }
+}
