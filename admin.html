@@ -1468,7 +1468,7 @@ function computeSalesTrend(rows){
     buckets.push({ key:d.toDateString(), day:DIAS_CORTOS[d.getDay()], value:0 });
   }
   (rows||[]).forEach(v => {
-    let dt; try{ dt = parseVentaDate(v.date); }catch(e){ return; }
+   let dt; try{ dt = parseVentaDate(v.fecha || v.creado_en || v.date); }catch(e){ return; }
     const b = buckets.find(x => x.key === dt.toDateString());
     if(b) b.value += parsePrecio(v.total);
   });
