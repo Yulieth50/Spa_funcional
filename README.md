@@ -1,6 +1,6 @@
 # Spa Funcional — migración a React y FastAPI
 
-La migración se está realizando de forma gradual para mantener las páginas actuales disponibles mientras se trasladan sus flujos. El objetivo es una SPA de React y un API FastAPI con PostgreSQL, organizado por rutas, servicios, repositorios y modelos.
+El frontend React es una SPA y el backend FastAPI usa PostgreSQL mediante SQLAlchemy. La migración del sitio existente continúa por etapas para no eliminar funciones antes de que su reemplazo esté implementado.
 
 ## Estructura objetivo
 
@@ -10,18 +10,19 @@ La migración se está realizando de forma gradual para mantener las páginas ac
 - `backend/app/repositories/`: acceso a datos.
 - `backend/app/models/` y `backend/app/schemas/`: persistencia y contratos de API.
 
-El catálogo de servicios es el primer flujo conectado de extremo a extremo. Las interfaces antiguas (`inicio.html`, `carrito.html`, `checkout.html`, `admin.html` y `trabajadora.html`) se conservan durante la migración; las rutas aún no migradas no reemplazan silenciosamente su funcionalidad.
+La SPA incluye inicio, catálogo, carrito, registro de pedidos, solicitudes de cita, cuentas de clientas, acceso por roles y paneles iniciales para administración y trabajadoras. Los pedidos quedan pendientes de pago: Wompi todavía no está conectado. Los paneles cubren solo operaciones principales; aún no sustituyen todas las vistas, reportes y configuraciones de las páginas originales.
 
 ## Desarrollo local
 
 ### Backend
 
 1. Crear un entorno virtual e instalar `backend/requirements.txt`.
-2. Copiar `backend/.env.example` como `backend/.env` y configurar `DATABASE_URL` para PostgreSQL.
-3. Desde `backend`, inicializar las tablas del modelo actual con `python -m app.db.init`.
-4. Iniciar FastAPI con `uvicorn app.main:app --reload`.
+2. Copiar `backend/.env.example` como `backend/.env`, configurar `DATABASE_URL` y reemplazar `JWT_SECRET` por un secreto aleatorio privado.
+3. Desde `backend`, inicializar las tablas y el catálogo con `.venv\\Scripts\\python.exe -m app.db.init`.
+4. Crear la primera cuenta administrativa con `.venv\\Scripts\\python.exe -m app.db.create_admin`; el comando solicita correo, nombre y contraseña.
+5. Iniciar FastAPI con `.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload`.
 
-La inicialización crea únicamente las tablas que ya estén definidas en los modelos; no importa los datos existentes de Supabase.
+La inicialización crea las tablas de los modelos y carga el catálogo inicial si está vacío. No importa cuentas ni datos existentes de Supabase. Los endpoints administrativos y de trabajadoras requieren token; no existe una cuenta inicial con credenciales predeterminadas.
 
 ### Frontend
 
@@ -29,4 +30,4 @@ Desde la raíz del proyecto, ejecutar `npm.cmd install --prefix frontend` y lueg
 
 ## Pendiente de migrar
 
-La conversión de autenticación y roles, reservas y disponibilidad, perfiles, carrito y compras, pago Wompi, panel de administración, panel de trabajadora, reportes, reseñas, lista de espera, configuración, asistente y fidelidad requiere trasladar cada flujo a endpoints y componentes dedicados. No se debe cambiar el tráfico de producción hasta completar y validar esos módulos y definir la migración de datos de Supabase.
+Faltan disponibilidad avanzada y reprogramación de reservas, pago Wompi, CRUD completo de catálogos, reportes, reseñas, lista de espera, configuración, asistente, fidelidad y otras operaciones de los paneles. No borres las páginas originales ni migres tráfico de producción hasta trasladar y probar esos flujos y planificar los datos existentes.
