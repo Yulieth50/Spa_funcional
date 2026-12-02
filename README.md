@@ -25,7 +25,7 @@ La inicialización crea únicamente las tablas que ya estén definidas en los mo
 
 ### Frontend
 
-Desde `frontend`, ejecutar `npm install` y luego `npm run dev`. Vite reenvía `/api` a `http://localhost:8000`.
+Desde la raíz del proyecto, ejecutar `npm.cmd install --prefix frontend` y luego `npm.cmd run dev`. En PowerShell se usa `npm.cmd` para evitar el bloqueo de `npm.ps1` por la política de ejecución. Vite reenvía `/api` a `http://localhost:8000`. También puedes ejecutar `npm.cmd run build` desde la raíz para verificar la compilación.
 
 ## Pendiente de migrar
 
