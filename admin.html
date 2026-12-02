@@ -1288,8 +1288,8 @@ data.ventaLineas = [];
       items: (itemsByVenta[v.id]||[]).join(', ') || '—',
      staff: v.empleado_nombre || v.empleada || empMap[v.empleado_id] || 'Sin asignar',
       method: v.metodo_pago || '',
-      date: formatFechaDisplay((v.fecha||'').slice(0,10)),
-      total: formatPrecio(v.total)
+      date: (v.fecha || v.creado_en || '').slice(0,10),
+total: Number(v.total) || 0
     }));
     if(['ventas','dashboard'].includes(state.active)) renderPage(state.active);
     buildNotifications();
