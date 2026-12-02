@@ -18,7 +18,7 @@ function Layout() {
   return (
     <>
       <header className="site-header">
-        <Link className="brand" to="/">Spa Lili Stilo <span>SPA</span></Link>
+        <Link className="brand" to="/">Spa Lili Stilo</Link>
         <nav aria-label="Navegación principal">
           <Link to="/#servicios">Servicios</Link>
           <Link to="/tienda">Tienda</Link>

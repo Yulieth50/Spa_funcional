@@ -34,3 +34,41 @@ class EmployeeCreate(BaseModel):
     especialidad: str = Field(min_length=2, max_length=120)
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=10, max_length=128)
+
+
+class ServiceCreate(BaseModel):
+    nombre: str = Field(min_length=2, max_length=160)
+    descripcion: str | None = Field(default=None, max_length=2000)
+    categoria: str | None = Field(default=None, max_length=80)
+    precio: int = Field(ge=0)
+    duracion_minutos: int = Field(ge=1, le=720)
+
+
+class ServiceUpdate(BaseModel):
+    nombre: str | None = Field(default=None, min_length=2, max_length=160)
+    descripcion: str | None = Field(default=None, max_length=2000)
+    categoria: str | None = Field(default=None, max_length=80)
+    precio: int | None = Field(default=None, ge=0)
+    duracion_minutos: int | None = Field(default=None, ge=1, le=720)
+    activo: bool | None = None
+
+
+class ProductCreate(BaseModel):
+    nombre: str = Field(min_length=2, max_length=160)
+    marca: str | None = Field(default=None, max_length=120)
+    categoria: str | None = Field(default=None, max_length=80)
+    presentacion: str | None = Field(default=None, max_length=120)
+    imagen: str | None = Field(default=None, max_length=255)
+    precio: int = Field(ge=0)
+    stock: int = Field(ge=0)
+
+
+class ProductUpdate(BaseModel):
+    nombre: str | None = Field(default=None, min_length=2, max_length=160)
+    marca: str | None = Field(default=None, max_length=120)
+    categoria: str | None = Field(default=None, max_length=80)
+    presentacion: str | None = Field(default=None, max_length=120)
+    imagen: str | None = Field(default=None, max_length=255)
+    precio: int | None = Field(default=None, ge=0)
+    stock: int | None = Field(default=None, ge=0)
+    activo: bool | None = None

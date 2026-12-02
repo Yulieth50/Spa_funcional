@@ -91,6 +91,17 @@ main { min-height: calc(100vh - 130px); }
 .data-table th, .data-table td { border-bottom: 1px solid #f0e2e8; padding: .8rem; text-align: left; vertical-align: middle; }
 .data-table th { color: #806b76; font-size: .8rem; }
 .data-table small { color: #806b76; display: block; margin-top: .2rem; }
+.archived-row { background: #f7f3f5; opacity: .7; }
+.catalog-row { align-items: center; border-top: 1px solid #f0e2e8; display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .5rem; padding-top: .6rem; }
+.catalog-row input { background: white; border: 1px solid #e6d5dc; border-radius: .4rem; flex: 1 1 120px; min-width: 90px; padding: .45rem; }
+.catalog-row button { white-space: nowrap; }
+.catalog-create { border-bottom: 1px solid #f0e2e8; margin-bottom: 1rem; padding-bottom: 1rem; }
+.employee-management { margin-top: 2rem; }
+.employee-create { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.employee-create label { display: grid; font-size: .85rem; gap: .3rem; }
+.employee-create input { border: 1px solid #e6d5dc; border-radius: .45rem; font: inherit; min-width: 0; padding: .55rem; }
+.employee-list { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1rem; }
+.employee-list p { margin: 0; }
 .data-table select, .staff-grid select { background: white; border: 1px solid #e6d5dc; border-radius: .45rem; color: #442b36; font: inherit; margin: .15rem; padding: .4rem; }
 .staff-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 1.5rem; }
 .staff-grid label { display: grid; font-size: .85rem; gap: .4rem; }

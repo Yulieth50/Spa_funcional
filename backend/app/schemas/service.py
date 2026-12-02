@@ -8,5 +8,6 @@ class ServiceRead(BaseModel):
     categoria: str | None
     precio: int
     duracion_minutos: int
+    activo: bool
 
     model_config = ConfigDict(from_attributes=True)

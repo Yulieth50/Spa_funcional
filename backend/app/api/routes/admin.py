@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -17,18 +17,134 @@ from app.schemas.admin import (
     AppointmentUpdate,
     EmployeeCreate,
     OverviewRead,
+    ProductCreate,
+    ProductUpdate,
+    ServiceCreate,
+    ServiceUpdate,
 )
+from app.schemas.product import ProductRead
+from app.schemas.service import ServiceRead
 
 router = APIRouter(prefix="/admin", tags=["administration"])
 admin_only = require_roles("admin", "administrador")
 
 
+@router.get("/services", response_model=list[ServiceRead])
+def list_services(
+    db: Session = Depends(get_db),
+    _user: User = Depends(admin_only),
+) -> list[Service]:
+    return list(db.scalars(select(Service).order_by(Service.nombre)))
+
+
+@router.post("/services", response_model=ServiceRead, status_code=status.HTTP_201_CREATED)
+def create_service(
+    payload: ServiceCreate,
+    db: Session = Depends(get_db),
+    _user: User = Depends(admin_only),
+) -> Service:
+    service = Service(**payload.model_dump())
+    db.add(service)
+    db.commit()
+    db.refresh(service)
+    return service
+
+
+@router.patch("/services/{service_id}", response_model=ServiceRead)
+def update_service(
+    service_id: int,
+    payload: ServiceUpdate,
+    db: Session = Depends(get_db),
+    _user: User = Depends(admin_only),
+) -> Service:
+    service = db.get(Service, service_id)
+    if service is None:
+        raise HTTPException(status_code=404, detail="No se encontró el servicio.")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(service, field, value)
+    db.commit()
+    db.refresh(service)
+    return service
+
+
+@router.delete("/services/{service_id}", status_code=status.HTTP_204_NO_CONTENT)
+def archive_service(
+    service_id: int,
+    db: Session = Depends(get_db),
+    _user: User = Depends(admin_only),
+) -> Response:
+    service = db.get(Service, service_id)
+    if service is None:
+        raise HTTPException(status_code=404, detail="No se encontró el servicio.")
+    service.activo = False
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/products", response_model=list[ProductRead])
+def list_products(
+    db: Session = Depends(get_db),
+    _user: User = Depends(admin_only),
+) -> list[Product]:
+    return list(db.scalars(select(Product).order_by(Product.nombre)))
+
+
+@router.post("/products", response_model=ProductRead, status_code=status.HTTP_201_CREATED)
+def create_product(
+    payload: ProductCreate,
+    db: Session = Depends(get_db),
+    _user: User = Depends(admin_only),
+) -> Product:
+    product = Product(**payload.model_dump())
+    db.add(product)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+@router.patch("/products/{product_id}", response_model=ProductRead)
+def update_product(
+    product_id: int,
+    payload: ProductUpdate,
+    db: Session = Depends(get_db),
+    _user: User = Depends(admin_only),
+) -> Product:
+    product = db.get(Product, product_id)
+    if product is None:
+        raise HTTPException(status_code=404, detail="No se encontró el producto.")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(product, field, value)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+@router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+def archive_product(
+    product_id: int,
+    db: Session = Depends(get_db),
+    _user: User = Depends(admin_only),
+) -> Response:
+    product = db.get(Product, product_id)
+    if product is None:
+        raise HTTPException(status_code=404, detail="No se encontró el producto.")
+    product.activo = False
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/overview", response_model=OverviewRead)
 def overview(db: Session = Depends(get_db), _user: User = Depends(admin_only)) -> OverviewRead:
     return OverviewRead(
-        servicios=db.scalar(select(func.count()).select_from(Service)) or 0,
-        productos=db.scalar(select(func.count()).select_from(Product)) or 0,
-        empleados=db.scalar(select(func.count()).select_from(Employee)) or 0,
+        servicios=db.scalar(
+            select(func.count()).select_from(Service).where(Service.activo.is_(True))
+        ) or 0,
+        productos=db.scalar(
+            select(func.count()).select_from(Product).where(Product.activo.is_(True))
+        ) or 0,
+        empleados=db.scalar(
+            select(func.count()).select_from(Employee).where(Employee.activo.is_(True))
+        ) or 0,
         citas_pendientes=db.scalar(
             select(func.count()).select_from(Appointment).where(Appointment.estado == "Pendiente")
         ) or 0,

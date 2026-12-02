@@ -9,6 +9,7 @@ export interface Product {
   imagen: string | null;
   precio: number;
   stock: number;
+  activo: boolean;
 }
 
 export function fetchProducts(signal?: AbortSignal): Promise<Product[]> {

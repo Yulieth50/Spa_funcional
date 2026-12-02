@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api/client";
+import type { Product } from "../api/products";
+import type { Service } from "../api/services";
 import { useAuth } from "../auth/AuthContext";
 
 interface Overview {
@@ -34,6 +36,8 @@ export default function AdminPage() {
   const [summary, setSummary] = useState<Overview | null>(null);
   const [appointments, setAppointments] = useState<AdminAppointment[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,14 +45,18 @@ export default function AdminPage() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [overview, visits, team] = await Promise.all([
+      const [overview, visits, team, catalogServices, catalogProducts] = await Promise.all([
         apiRequest<Overview>("/admin/overview"),
         apiRequest<AdminAppointment[]>("/admin/appointments"),
         apiRequest<Employee[]>("/admin/employees"),
+        apiRequest<Service[]>("/admin/services"),
+        apiRequest<Product[]>("/admin/products"),
       ]);
       setSummary(overview);
       setAppointments(visits);
       setEmployees(team);
+      setServices(catalogServices);
+      setProducts(catalogProducts);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo cargar el panel.");
     }
@@ -85,7 +93,7 @@ export default function AdminPage() {
     }
   }
 
-  async function createEmployee(event: React.FormEvent<HTMLFormElement>) {
+  async function createEmployee(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError(null);
@@ -106,6 +114,66 @@ export default function AdminPage() {
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo crear la cuenta.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveCatalog(
+    event: FormEvent<HTMLFormElement>,
+    endpoint: string,
+    method: "POST" | "PATCH",
+  ) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    const form = event.currentTarget;
+    const raw = Object.fromEntries(new FormData(form).entries());
+    const payload = Object.fromEntries(
+      Object.entries(raw).map(([key, value]) => [
+        key,
+        ["precio", "duracion_minutos", "stock"].includes(key) ? Number(value) : value,
+      ]),
+    );
+    try {
+      await apiRequest(endpoint, { method, body: JSON.stringify(payload) });
+      if (method === "POST") form.reset();
+      setNotice(method === "POST" ? "Elemento creado." : "Cambios guardados.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo guardar el catálogo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function archiveCatalog(endpoint: string, label: string) {
+    if (!window.confirm(`¿Archivar ${label}?`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiRequest(endpoint, { method: "DELETE" });
+      setNotice(`${label} archivado.`);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo archivar el elemento.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restoreCatalog(endpoint: string, label: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiRequest(endpoint, {
+        method: "PATCH",
+        body: JSON.stringify({ activo: true }),
+      });
+      setNotice(`${label} restaurado.`);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo restaurar el elemento.");
     } finally {
       setBusy(false);
     }
@@ -155,19 +223,68 @@ export default function AdminPage() {
             </table></div>
           )}
         </section>
+      </div>
+      <div className="admin-columns catalog-columns">
         <section className="booking-card">
-          <h2>Crear cuenta de trabajadora</h2>
-          <form className="booking-form" onSubmit={createEmployee}>
+          <h2>Servicios</h2>
+          <form className="booking-form catalog-create" onSubmit={(event) => void saveCatalog(event, "/admin/services", "POST")}>
             <label>Nombre<input name="nombre" required minLength={2} /></label>
-            <label>Especialidad<input name="especialidad" required minLength={2} /></label>
-            <label>Correo<input name="email" type="email" required /></label>
-            <label>Contraseña temporal<input name="password" type="password" minLength={10} required /></label>
-            <button className="button" disabled={busy}>Crear cuenta</button>
+            <label>Categoría<input name="categoria" /></label>
+            <label>Descripción<input name="descripcion" /></label>
+            <label>Precio<input name="precio" type="number" min="0" required /></label>
+            <label>Duración (min)<input name="duracion_minutos" type="number" min="1" max="720" required /></label>
+            <button className="button" disabled={busy}>Agregar servicio</button>
           </form>
-          <h3>Equipo</h3>
-          {employees.map((employee) => <p key={employee.id}>{employee.nombre} · {employee.especialidad}</p>)}
+          {services.map((service) => (
+            <form className={`catalog-row${service.activo ? "" : " archived-row"}`} key={service.id} onSubmit={(event) => void saveCatalog(event, `/admin/services/${service.id}`, "PATCH")}>
+              <input aria-label="Nombre del servicio" name="nombre" defaultValue={service.nombre} required />
+              <input aria-label="Precio del servicio" name="precio" type="number" min="0" defaultValue={service.precio} required />
+              <input aria-label="Duración del servicio" name="duracion_minutos" type="number" min="1" max="720" defaultValue={service.duracion_minutos} required />
+              {!service.activo && <span>Archivado</span>}
+              <button className="text-button" disabled={busy}>Guardar</button>
+              {service.activo
+                ? <button className="text-button" type="button" disabled={busy} onClick={() => void archiveCatalog(`/admin/services/${service.id}`, service.nombre)}>Archivar</button>
+                : <button className="text-button" type="button" disabled={busy} onClick={() => void restoreCatalog(`/admin/services/${service.id}`, service.nombre)}>Restaurar</button>}
+            </form>
+          ))}
+        </section>
+        <section className="booking-card">
+          <h2>Productos</h2>
+          <form className="booking-form catalog-create" onSubmit={(event) => void saveCatalog(event, "/admin/products", "POST")}>
+            <label>Nombre<input name="nombre" required minLength={2} /></label>
+            <label>Marca<input name="marca" /></label>
+            <label>Categoría<input name="categoria" /></label>
+            <label>Presentación<input name="presentacion" /></label>
+            <label>Imagen<input name="imagen" placeholder="/Productos/imagen.png" /></label>
+            <label>Precio<input name="precio" type="number" min="0" required /></label>
+            <label>Existencias<input name="stock" type="number" min="0" required /></label>
+            <button className="button" disabled={busy}>Agregar producto</button>
+          </form>
+          {products.map((product) => (
+            <form className={`catalog-row${product.activo ? "" : " archived-row"}`} key={product.id} onSubmit={(event) => void saveCatalog(event, `/admin/products/${product.id}`, "PATCH")}>
+              <input aria-label="Nombre del producto" name="nombre" defaultValue={product.nombre} required />
+              <input aria-label="Precio del producto" name="precio" type="number" min="0" defaultValue={product.precio} required />
+              <input aria-label="Existencias del producto" name="stock" type="number" min="0" defaultValue={product.stock} required />
+              {!product.activo && <span>Archivado</span>}
+              <button className="text-button" disabled={busy}>Guardar</button>
+              {product.activo
+                ? <button className="text-button" type="button" disabled={busy} onClick={() => void archiveCatalog(`/admin/products/${product.id}`, product.nombre)}>Archivar</button>
+                : <button className="text-button" type="button" disabled={busy} onClick={() => void restoreCatalog(`/admin/products/${product.id}`, product.nombre)}>Restaurar</button>}
+            </form>
+          ))}
         </section>
       </div>
+      <section className="booking-card employee-management">
+        <h2>Equipo</h2>
+        <form className="employee-create" onSubmit={createEmployee}>
+          <label>Nombre<input name="nombre" required minLength={2} /></label>
+          <label>Especialidad<input name="especialidad" required minLength={2} /></label>
+          <label>Correo<input name="email" type="email" required /></label>
+          <label>Contraseña temporal<input name="password" type="password" minLength={10} required /></label>
+          <button className="button" disabled={busy}>Crear cuenta de trabajadora</button>
+        </form>
+        <div className="employee-list">{employees.map((employee) => <p key={employee.id}>{employee.nombre} · {employee.especialidad}</p>)}</div>
+      </section>
     </section>
   );
 }

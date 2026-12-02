@@ -1,33 +1,88 @@
-# Spa Funcional — migración a React y FastAPI
+# Spa Lili Stilo
 
-El frontend React es una SPA y el backend FastAPI usa PostgreSQL mediante SQLAlchemy. La migración del sitio existente continúa por etapas para no eliminar funciones antes de que su reemplazo esté implementado.
+Aplicación web para la gestión del spa: catálogo de servicios y productos, carrito, pedidos, citas, cuentas de clientas y paneles de administración y trabajadoras.
 
-## Estructura objetivo
+## Stack
 
-- `frontend/`: React + TypeScript + Vite; rutas de la SPA y componentes de interfaz.
-- `backend/app/api/`: endpoints HTTP.
-- `backend/app/services/`: lógica de aplicación.
-- `backend/app/repositories/`: acceso a datos.
-- `backend/app/models/` y `backend/app/schemas/`: persistencia y contratos de API.
+- **Frontend:** React 19 + TypeScript + Vite + React Router.
+- **Backend:** FastAPI + SQLAlchemy 2 + PostgreSQL.
+- **Autenticación:** JWT con contraseñas cifradas mediante Argon2.
 
-La SPA incluye inicio, catálogo, carrito, registro de pedidos, solicitudes de cita, cuentas de clientas, acceso por roles y paneles iniciales para administración y trabajadoras. Los pedidos quedan pendientes de pago: Wompi todavía no está conectado. Los paneles cubren solo operaciones principales; aún no sustituyen todas las vistas, reportes y configuraciones de las páginas originales.
+## Estructura
+
+```text
+frontend/
+  public/            Imágenes de productos y favicon
+  src/
+    api/             Cliente HTTP y llamadas al backend
+    auth/            Sesión y autenticación
+    cart/            Carrito persistente en localStorage
+    components/      Componentes reutilizables
+    pages/           Vistas de la SPA
+backend/
+  app/
+    api/routes/      Endpoints HTTP
+    core/            Configuración y seguridad
+    db/              Sesión, inicialización y creación de administradora
+    models/          Modelos SQLAlchemy
+    repositories/    Consultas de datos
+    schemas/         Contratos Pydantic
+    services/        Lógica de aplicación
+  .env.example
+  requirements.txt
+```
 
 ## Desarrollo local
 
 ### Backend
 
-1. Crear un entorno virtual e instalar `backend/requirements.txt`.
-2. Copiar `backend/.env.example` como `backend/.env`, configurar `DATABASE_URL` y reemplazar `JWT_SECRET` por un secreto aleatorio privado.
-3. Desde `backend`, inicializar las tablas y el catálogo con `.venv\\Scripts\\python.exe -m app.db.init`.
-4. Crear la primera cuenta administrativa con `.venv\\Scripts\\python.exe -m app.db.create_admin`; el comando solicita correo, nombre y contraseña.
-5. Iniciar FastAPI con `.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload`.
+1. Crear un entorno virtual dentro de `backend` e instalar `backend/requirements.txt`.
+2. Copiar `backend/.env.example` como `backend/.env`, configurar `DATABASE_URL` y reemplazar `JWT_SECRET` por un secreto privado.
+3. Desde `backend`, inicializar las tablas y el catálogo:
+   `.venv\Scripts\python.exe -m app.db.init`
+4. Crear la primera cuenta administrativa:
+   `.venv\Scripts\python.exe -m app.db.create_admin`
+5. Iniciar FastAPI:
+   `.venv\Scripts\python.exe -m uvicorn app.main:app --reload`
 
-La inicialización crea las tablas de los modelos y carga el catálogo inicial si está vacío. No importa cuentas ni datos existentes de Supabase. Los endpoints administrativos y de trabajadoras requieren token; no existe una cuenta inicial con credenciales predeterminadas.
+La API queda disponible en `http://127.0.0.1:8000` y su documentación en `/docs`.
 
 ### Frontend
 
-Desde la raíz del proyecto, ejecutar `npm.cmd install --prefix frontend` y luego `npm.cmd run dev`. En PowerShell se usa `npm.cmd` para evitar el bloqueo de `npm.ps1` por la política de ejecución. Vite reenvía `/api` a `http://localhost:8000`. También puedes ejecutar `npm.cmd run build` desde la raíz para verificar la compilación.
+Desde la raíz del proyecto:
 
-## Pendiente de migrar
+```powershell
+npm.cmd install --prefix frontend
+npm.cmd run dev
+```
 
-Faltan disponibilidad avanzada y reprogramación de reservas, pago Wompi, CRUD completo de catálogos, reportes, reseñas, lista de espera, configuración, asistente, fidelidad y otras operaciones de los paneles. No borres las páginas originales ni migres tráfico de producción hasta trasladar y probar esos flujos y planificar los datos existentes.
+También se puede ejecutar `npm.cmd run build` para comprobar la compilación. Vite reenvía `/api` a `http://127.0.0.1:8000`.
+
+## Rutas de la SPA
+
+- `/` — Inicio
+- `/servicios` — Catálogo de servicios
+- `/tienda` — Productos
+- `/carrito` — Carrito y registro de pedido
+- `/reservas` — Solicitud de cita
+- `/login` — Inicio de sesión y registro
+- `/cuenta` — Citas de la clienta
+- `/admin` — Panel de administración
+- `/trabajadora` — Panel de empleada
+
+## Funcionalidad incluida
+
+- Catálogo público de servicios y productos.
+- Carrito persistente y registro de pedidos con validación de stock.
+- Solicitud de citas con selección de servicio, fecha y hora.
+- Registro e inicio de sesión con roles `cliente`, `admin` y `empleada`.
+- Panel de administración para servicios, productos, empleadas y citas.
+- Panel de trabajadora con sus citas asignadas.
+- Panel de clienta con su historial de citas.
+
+## Pendiente
+
+- Pago en línea con Wompi.
+- Disponibilidad avanzada y reprogramación de citas.
+- Reportes, reseñas, lista de espera, fidelidad, notificaciones y configuración del negocio.
+- Migración de datos existentes y módulos restantes.

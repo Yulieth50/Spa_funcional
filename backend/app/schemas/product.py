@@ -10,5 +10,6 @@ class ProductRead(BaseModel):
     imagen: str | None
     precio: int
     stock: int
+    activo: bool
 
     model_config = ConfigDict(from_attributes=True)
