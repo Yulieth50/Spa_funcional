@@ -1594,12 +1594,12 @@ async function loadResenasFromSupabase(){
   try{
     if(!miEmpleadoId) return;
     const { data: rows, error } = await supabaseClient
-      .from('resenas').select('calificacion, comentario, creado_en, clientes(nombre)')
+      .from('resenas').select('nombre, calificacion, comentario, creado_en, clientes(nombre)')
       .eq('empleado_id', miEmpleadoId).order('creado_en', { ascending:false });
     if(error){ console.error('Error cargando reseñas desde Supabase:', error); return; }
     if(!rows) return;
     REVIEWS = rows.map(r => ({
-      client: r.clientes ? r.clientes.nombre : 'Clienta',
+      client: r.nombre || (r.clientes ? r.clientes.nombre : '') || 'Clienta',
       stars: r.calificacion, comment: r.comentario || '',
       date: formatFechaDisplay((r.creado_en||'').slice(0,10))
     }));

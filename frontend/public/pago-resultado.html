@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resultado del pago - Spa Lili Stilo</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tienda.css">
+<link rel="stylesheet" href="tema.css">
+<script src="tema.js"></script>
+</head>
+<body>
+
+<div class="header">
+  <a class="logo" href="inicio.html"><img src="img/Rol/logo2.png" alt="">Spa Lili Stilo</a>
+  <div class="header-der">
+    <span>🔒 Pago seguro con Wompi</span>
+    <button class="tema-btn" type="button" onclick="toggleTema()">🌙</button>
+  </div>
+</div>
+
+<main style="max-width:760px;margin:0 auto;padding:20px 16px 50px">
+  <div class="breadcrumb"><a href="inicio.html">Inicio</a> › <a href="carrito.html">Carrito</a> › Pago</div>
+
+  <section id="resultado" class="card" style="margin-top:16px">
+    <div class="exito-cab">
+      <div class="exito-check" id="res-icon">…</div>
+      <h1 id="res-title">Consultando tu pago</h1>
+      <p id="res-sub">Estamos revisando el estado con Wompi y con el sistema del spa.</p>
+    </div>
+    <div id="res-detalle" style="margin-top:12px"></div>
+  </section>
+
+  <div class="exito-acciones">
+    <a class="btn-sec" href="inicio.html#productos">Seguir comprando</a>
+    <a class="btn-sec" href="inicio.html">Ir al inicio</a>
+  </div>
+
+  <p class="mini" style="text-align:center;margin-top:18px">
+    ¿Necesitas ayuda? <a id="link-ayuda" href="https://wa.me/573217464430" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>
+    con tu referencia de pago.
+  </p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  let pendiente = null;
+  try{ pendiente = JSON.parse(localStorage.getItem('liliPagoPendiente') || 'null'); }catch(e){}
+
+  const params = new URLSearchParams(location.search);
+  const wompiId = params.get('id') || params.get('transaction_id') || '';
+  const referencia = (pendiente && pendiente.referencia) || params.get('reference') || params.get('ref') || '';
+
+  const pesos = n => '$' + Number(n || 0).toLocaleString('es-CO');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function enlaceWhatsApp(texto){
+    return 'https://wa.me/573217464430?text=' + encodeURIComponent(texto);
+  }
+
+  function pintar(tipo, titulo, subtitulo, detalleHtml){
+    const icon = $('res-icon');
+    icon.textContent = tipo === 'ok' ? '✓' : (tipo === 'error' ? '!' : '…');
+    icon.style.background = tipo === 'ok' ? 'var(--success)' : (tipo === 'error' ? '#C0392B' : 'var(--rose-dark)');
+    $('res-title').textContent = titulo;
+    $('res-sub').textContent = subtitulo;
+    $('res-detalle').innerHTML = detalleHtml || '';
+    $('link-ayuda').href = enlaceWhatsApp(
+      'Hola, necesito ayuda con mi pago' + (referencia ? ' (referencia ' + referencia + ')' : '') + ' en Spa Lili Stilo.'
+    );
+  }
+
+  function detalleBase(extra){
+    return `
+      <div style="display:grid;gap:8px;font-size:14px">
+        ${pendiente && pendiente.guia ? `<div><span style="color:var(--text-soft)">Pedido:</span> <b>${esc(pendiente.guia)}</b></div>` : ''}
+        ${referencia ? `<div><span style="color:var(--text-soft)">Referencia:</span> <b>${esc(referencia)}</b></div>` : ''}
+        ${wompiId ? `<div><span style="color:var(--text-soft)">Transacción Wompi:</span> <b>${esc(wompiId)}</b></div>` : ''}
+        ${pendiente && pendiente.total ? `<div><span style="color:var(--text-soft)">Total:</span> <b>${pesos(pendiente.total)}</b></div>` : ''}
+        ${extra || ''}
+      </div>`;
+  }
+
+  let intentos = 0;
+  async function consultarEstado(){
+    intentos++;
+    if(!referencia){
+      pintar('error', 'No encontramos la referencia del pago',
+        'Vuelve a tu cuenta o escríbenos por WhatsApp para revisar tu pedido.', detalleBase(''));
+      return;
+    }
+
+    let estado = '';
+    try{
+      const { data, error } = await supabaseClient.rpc('estado_pago_publico', { p_reference: referencia });
+      if(!error && data && data.ok) estado = String(data.estado || '');
+      else if(!error && data && data.motivo === 'sin_coincidencias') estado = 'No encontrado';
+    }catch(e){ console.error('Supabase (estado de pago):', e); }
+
+    if(!estado){
+      try{
+        const { data: fila } = await supabaseClient.from('ventas')
+          .select('estado_pago').eq('referencia_pago', referencia).maybeSingle();
+        if(fila) estado = String(fila.estado_pago || '');
+      }catch(e){ /* la migración puede no estar aplicada todavía */ }
+    }
+
+    const normal = estado.toLowerCase();
+    if(normal === 'aprobado' || normal === 'approved'){
+      pintar('ok', '¡Pago aprobado!',
+        'Tu pago fue confirmado por Wompi. Estamos preparando tu pedido.',
+        detalleBase('<div style="color:var(--success);font-weight:600">El pedido ya aparece como pagado en el panel del spa.</div>'));
+      try{ localStorage.removeItem('liliPagoPendiente'); }catch(e){}
+      return;
+    }
+
+    if(normal === 'rechazado' || normal === 'anulado' || normal === 'error' || normal === 'declined' || normal === 'voided'){
+      pintar('error', 'El pago no fue aprobado',
+        'Wompi no confirmó el pago. Puedes intentarlo de nuevo desde tu carrito.',
+        detalleBase('<div style="color:#C0392B">No se realizó ningún cobro aprobado.</div>'));
+      return;
+    }
+
+    if(normal === 'no encontrado'){
+      pintar('error', 'No encontramos este pago',
+        'Revisa que hayas usado el enlace de regreso de Wompi o escríbenos por WhatsApp.',
+        detalleBase(''));
+      return;
+    }
+
+    pintar('pendiente', 'Pago en verificación',
+      'Wompi todavía no nos confirma el pago. Esta página se actualiza sola; puedes cerrarla y volver más tarde.',
+      detalleBase('<div style="color:var(--text-soft)">Estado actual: <b>' + esc(estado || 'Pendiente') + '</b></div>'));
+
+    if(intentos < 12){
+      setTimeout(consultarEstado, 7000);
+    }
+  }
+
+  consultarEstado();
+</script>
+</body>
+</html>

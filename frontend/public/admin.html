@@ -640,6 +640,7 @@ async function logout(){
 const TODAY_ISO = new Date().toISOString().slice(0,10);
 const data = {
   citas: [],
+  resenas: [],
   clientes: [],
   empleadas: [],
   servicios: [],
@@ -662,6 +663,7 @@ const data = {
     nombreNegocio: 'Spa Lili Stilo', correoContacto: 'contacto@lilistilo.com',
     telefono: '+57 321 746 4430', direccion: 'Cra. 45 #12-30, Medellín',
     anticipoActivo: false, anticipoPorcentaje: 30, wompiPublicKey: '',
+    wompiActivo: false, wompiModo: 'sandbox', wompiIntegrityConfigured: false, wompiEventsConfigured: false,
     fidelidadActivo: true, fidelidadUmbralBronce: 5, fidelidadUmbralPlata: 10, fidelidadUmbralOro: 20,
     fidelidadPremioBronce: '10% de descuento en tu próxima cita',
     fidelidadPremioPlata: '15% de descuento + 1 manicure de cortesía',
@@ -891,14 +893,31 @@ async function loadEmpleadasFromSupabase(){
     const { data: citasRows, error: e3 } = await supabaseClient.from('citas').select('empleado_id, cliente_id');
     if(e3) console.error('Error cargando citas para empleados:', e3);
 
+    const empNombrePorId = {};
+    (empRows||[]).forEach(e => { empNombrePorId[e.id] = e.nombre; });
+
+    data.resenas = (resenasRows||[]).map(r => {
+      const fecha = String(r.creado_en || r.created_at || '').slice(0,10);
+      return {
+        dbId: r.id,
+        nombre: r.nombre || r.cliente_nombre || (r.clientes ? r.clientes.nombre : '') || 'Clienta',
+        stars: Number(r.calificacion) || 0,
+        comment: r.comentario || '',
+        empleado: r.empleado_id ? (empNombrePorId[r.empleado_id] || 'Estilista') : 'Sin asignar',
+        empleadoId: r.empleado_id || null,
+        date: fecha ? formatFechaDisplay(fecha) : '',
+        dateISO: fecha
+      };
+    }).sort((a,b) => String(b.dateISO).localeCompare(String(a.dateISO)));
+
     const reviewsByEmp = {};
     (resenasRows||[]).forEach(r => {
       if(!r.empleado_id) return;
       if(!reviewsByEmp[r.empleado_id]) reviewsByEmp[r.empleado_id] = [];
       reviewsByEmp[r.empleado_id].push({
-        client: r.clientes ? r.clientes.nombre : 'Clienta',
+        client: r.nombre || r.cliente_nombre || (r.clientes ? r.clientes.nombre : '') || 'Clienta',
         stars: r.calificacion, comment: r.comentario,
-        date: formatFechaDisplay((r.creado_en||'').slice(0,10))
+        date: formatFechaDisplay((r.creado_en || r.created_at || '').slice(0,10))
       });
     });
     const clientsByEmp = {};
@@ -917,7 +936,7 @@ async function loadEmpleadasFromSupabase(){
         status: e.estado || 'Activa', _reviews: revs
       };
     });
-    if(['empleadas','dashboard'].includes(state.active)) renderPage(state.active);
+    if(['empleadas','resenas','dashboard'].includes(state.active)) renderPage(state.active);
     buildNotifications();
   }catch(e){ console.error('Supabase (empleados):', e); }
 }
@@ -1315,6 +1334,10 @@ data.ventaLineas = [];
       items: (itemsByVenta[v.id]||[]).join(', ') || '—',
      staff: v.empleado_nombre || v.empleada || empMap[v.empleado_id] || 'Sin asignar',
       method: v.metodo_pago || '',
+      paymentStatus: v.estado_pago || 'No registrado',
+      reference: v.referencia_pago || '',
+      shippingStatus: v.estado_envio || '',
+      tracking: v.numero_guia || '',
       date: (v.fecha || v.creado_en || '').slice(0,10),
 total: formatPrecio(v.total)
     }));
@@ -1507,6 +1530,7 @@ const navItems = [
   {key:'citas', icon:'bi-calendar-check', label:'Citas'},
   {key:'espera', icon:'bi-hourglass-split', label:'Lista de espera'},
   {key:'clientes', icon:'bi-people', label:'Clientes'},
+  {key:'resenas', icon:'bi-chat-square-quote', label:'Reseñas'},
   {key:'empleadas', icon:'bi-person-badge', label:'Empleadas'},
   {key:'horarios', icon:'bi-clock-history', label:'Horarios'},
   {key:'servicios', icon:'bi-scissors', label:'Servicios'},
@@ -1547,9 +1571,9 @@ const listSections = {
   },
   ventas: {
     title:'Ventas', subtitle:'Historial de transacciones', addLabel:'Nueva venta',
-    columns:[{key:'id',label:'ID'},{key:'client',label:'Cliente'},{key:'items',label:'Servicio/Producto'},{key:'staff',label:'Estilista'},{key:'method',label:'Método'},{key:'date',label:'Fecha'},{key:'total',label:'Total',strong:true}],
-    formFields:[{key:'id',label:'ID'},{key:'client',label:'Cliente'},{key:'items',label:'Servicio/Producto'},{key:'staff',label:'Estilista'},{key:'method',label:'Método'},{key:'date',label:'Fecha'},{key:'total',label:'Total'}],
-    searchKeys:['client','items','id'], filterKey:'method', filterLabel:'Método de pago'
+    columns:[{key:'id',label:'ID'},{key:'client',label:'Cliente'},{key:'items',label:'Servicio/Producto'},{key:'staff',label:'Estilista'},{key:'method',label:'Método'},{key:'paymentStatus',label:'Pago',badge:true},{key:'date',label:'Fecha'},{key:'total',label:'Total',strong:true}],
+    formFields:[{key:'id',label:'ID'},{key:'client',label:'Cliente'},{key:'items',label:'Servicio/Producto'},{key:'staff',label:'Estilista'},{key:'method',label:'Método'},{key:'paymentStatus',label:'Estado del pago'},{key:'date',label:'Fecha'},{key:'total',label:'Total'}],
+    searchKeys:['client','items','id','reference'], filterKey:'method', filterLabel:'Método de pago'
   }
 };
 
@@ -1573,6 +1597,7 @@ function initApp(){
   pages.innerHTML = Object.keys(listSections).map(k => `<div class="section-page" id="page-${k}"></div>`).join('')
     + `<div class="section-page" id="page-dashboard"></div>`
     + `<div class="section-page" id="page-empleadas"></div>`
+    + `<div class="section-page" id="page-resenas"></div>`
     + `<div class="section-page" id="page-horarios"></div>`
     + `<div class="section-page" id="page-espera"></div>`
     + `<div class="section-page" id="page-auditoria"></div>`
@@ -1600,9 +1625,16 @@ function initApp(){
     supabaseClient.channel('admin-citas')
       .on('postgres_changes', { event:'*', schema:'public', table:'citas' }, () => loadCitasFromSupabase())
       .subscribe();
-  }catch(e){ console.warn('Realtime no disponible para citas:', e); }
+    supabaseClient.channel('admin-resenas')
+      .on('postgres_changes', { event:'*', schema:'public', table:'resenas' }, () => loadEmpleadasFromSupabase())
+      .subscribe();
+    supabaseClient.channel('admin-ventas')
+      .on('postgres_changes', { event:'*', schema:'public', table:'ventas' }, () => loadVentasFromSupabase())
+      .subscribe();
+  }catch(e){ console.warn('Realtime no disponible:', e); }
   setInterval(loadCitasFromSupabase, 60000);
-  window.addEventListener('focus', loadCitasFromSupabase);
+  setInterval(loadVentasFromSupabase, 90000);
+  window.addEventListener('focus', () => { loadCitasFromSupabase(); loadVentasFromSupabase(); });
 }
 function renderDashboardSkeleton(){
   document.getElementById('page-dashboard').innerHTML = `
@@ -1649,7 +1681,7 @@ function saludoHora(){
 
 const pageMeta = {
   dashboard: {title:'Dashboard', sub:'Bienvenida, Administradora 👋'},
-  citas: {title:'Citas', sub:''}, clientes:{title:'Clientes', sub:''}, empleadas:{title:'Empleadas', sub:''},
+  citas: {title:'Citas', sub:''}, clientes:{title:'Clientes', sub:''}, resenas:{title:'Reseñas', sub:'Opiniones reales de las clientas'}, empleadas:{title:'Empleadas', sub:''},
   servicios:{title:'Servicios', sub:''}, productos:{title:'Productos', sub:''}, ventas:{title:'Ventas', sub:''},
   horarios:{title:'Horarios', sub:'Horario del spa y turnos del equipo'},
   espera:{title:'Lista de espera', sub:'Clientas esperando un cupo'},
@@ -1699,6 +1731,7 @@ function sortRows(rows, col, dir){
 function renderPage(key){
   if(listSections[key]) return renderListPage(key);
   if(key === 'dashboard') return renderDashboard();
+  if(key === 'resenas') return renderResenasAdmin();
   if(key === 'empleadas') return renderEmpleadas();
   if(key === 'horarios') return renderHorarios();
   if(key === 'espera') return renderListaEspera();
@@ -1769,6 +1802,10 @@ function renderListPage(key){
               return `<td class="${c.strong?'fw-medium':''}">${escapeHtml(r[c.key])}</td>`;
             }).join('')}
             <td class="row-actions">
+              ${key === 'citas' ? `
+                <i class="bi bi-clock" title="Marcar pendiente" onclick="cambiarEstadoCita(${i},'Pendiente')"></i>
+                <i class="bi bi-check2-circle" title="Confirmar cita" onclick="cambiarEstadoCita(${i},'Confirmada')"></i>
+                <i class="bi bi-x-circle" title="Cancelar cita" onclick="cambiarEstadoCita(${i},'Cancelada')"></i>` : ''}
               <i class="bi bi-pencil" onclick="openCrud('${key}','edit',${i})"></i>
               <i class="bi bi-trash" onclick="openDelete('${key}',${i})"></i>
             </td></tr>`;
@@ -1881,6 +1918,10 @@ function renderKanbanBoard(filteredRows, allRows, key){
               <div class="kanban-card-service">${escapeHtml(r.service)}</div>
               ${r.staff ? `<div class="kanban-card-staff"><span class="avatar-sm" style="background:${staffColor(r.staff)}">${escapeHtml(r.staff.split(' ').map(n=>n[0]).slice(0,2).join(''))}</span> ${escapeHtml(r.staff)}</div>` : ''}
               <div class="kanban-card-actions">
+                ${key === 'citas' ? `
+                  <i class="bi bi-clock" title="Marcar pendiente" onclick="cambiarEstadoCita(${i},'Pendiente')"></i>
+                  <i class="bi bi-check2-circle" title="Confirmar cita" onclick="cambiarEstadoCita(${i},'Confirmada')"></i>
+                  <i class="bi bi-x-circle" title="Cancelar cita" onclick="cambiarEstadoCita(${i},'Cancelada')"></i>` : ''}
                 <i class="bi bi-pencil" onclick="openCrud('${key}','edit',${i})"></i>
                 <i class="bi bi-trash" onclick="openDelete('${key}',${i})"></i>
               </div>
@@ -1916,6 +1957,32 @@ function onKanbanDrop(e, key, status){
     }
   }
   kanbanDragIndex = null;
+}
+
+async function cambiarEstadoCita(i, estado){
+  const row = data.citas[i];
+  if(!row || row.status === estado) return;
+  if(estado === 'Cancelada' && !confirm(`¿Cancelar la cita de ${row.client}?`)) return;
+  const anterior = row.status;
+  row.status = estado;
+  renderPage(state.active);
+  buildNotifications();
+  showToast(`Cita marcada como "${estado}"`);
+  if(!row.dbId) return;
+  try{
+    const { error } = await supabaseClient.from('citas').update({ estado }).eq('id', row.dbId);
+    if(error){
+      console.error('Error actualizando estado de la cita:', error);
+      row.status = anterior;
+      renderPage(state.active);
+      showToast('No se pudo guardar el estado de la cita.');
+    }
+  }catch(e){
+    console.error('Supabase (estado de la cita):', e);
+    row.status = anterior;
+    renderPage(state.active);
+    showToast('No se pudo guardar el estado de la cita.');
+  }
 }
 
 function cycleStatus(key, i){
@@ -2330,6 +2397,79 @@ function cycleEmpleadaStatus(i){
   }
 }
 
+function renderResenasAdmin(){
+  const rows = data.resenas || [];
+  const total = rows.length;
+  const promedio = total ? (rows.reduce((s,r) => s + (Number(r.stars)||0), 0) / total) : 0;
+  const estrellas = promedio ? '★'.repeat(Math.round(promedio)) + '☆'.repeat(Math.max(0, 5 - Math.round(promedio))) : '';
+  const empleadas = [...new Set(rows.map(r => r.empleado).filter(Boolean))];
+  const filtered = state.filter ? rows.filter(r => r.empleado === state.filter) : rows;
+  const distribucion = [5,4,3,2,1].map(st => ({
+    st, n: rows.filter(r => Number(r.stars) === st).length
+  }));
+  const maxDist = Math.max(1, ...distribucion.map(d => d.n));
+
+  document.getElementById('page-resenas').innerHTML = `
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="card-soft p-3 h-100 d-flex align-items-center gap-3">
+          <div class="resenas-avg">${promedio ? promedio.toFixed(1) : '—'}</div>
+          <div>
+            <div class="resenas-stars">${estrellas}</div>
+            <div style="font-size:12.5px;color:var(--text-soft)">${total} reseña${total===1?'':'s'} publicada${total===1?'':'s'}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-8">
+        <div class="card-soft p-3 h-100">
+          <p class="fw-medium mb-2" style="font-size:13.5px;color:var(--plum)">Distribución de calificaciones</p>
+          ${distribucion.map(d => `<div class="d-flex align-items-center gap-2 mb-1" style="font-size:12px">
+            <span style="width:54px;color:var(--text-mid)">${d.st} ★</span>
+            <div style="flex:1;height:8px;background:var(--cream);border-radius:8px;overflow:hidden"><div style="height:100%;width:${Math.round(d.n/maxDist*100)}%;background:var(--rose-mid);border-radius:8px"></div></div>
+            <span style="width:24px;text-align:right;color:var(--text-soft)">${d.n}</span>
+          </div>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <div><h5 class="font-serif fw-bold mb-0" style="color:var(--plum)">Reseñas de clientas</h5><div class="page-sub">Se actualizan solas cuando alguien publica</div></div>
+      <select class="filter-select" onchange="onFilter(this.value)">
+        <option value="">Estilista: todas</option>
+        ${empleadas.map(e => `<option value="${escapeHtml(e)}" ${state.filter===e?'selected':''}>${escapeHtml(e)}</option>`).join('')}
+      </select>
+    </div>
+
+    ${filtered.length === 0
+      ? `<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-chat-square-quote"></i></div>${total === 0 ? 'Todavía no hay reseñas publicadas.' : 'No hay reseñas para este filtro.'}<div class="empty-sub">Cualquier clienta puede dejar su reseña desde la página de inicio.</div></div>`
+      : `<div class="card-soft p-3">${filtered.map(r => `
+        <div class="review-card">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <div style="font-size:13.5px;font-weight:600;color:var(--plum)">${escapeHtml(r.nombre)}</div>
+              <div style="font-size:11.5px;color:var(--text-soft)">${escapeHtml(r.empleado || 'Sin asignar')}${r.date ? ' · ' + escapeHtml(r.date) : ''}</div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <div class="review-stars">${'★'.repeat(Math.max(0, Math.min(5, Number(r.stars)||0)))}${'☆'.repeat(Math.max(0, 5 - (Number(r.stars)||0)))}</div>
+              <button class="btn btn-sm p-0" title="Eliminar reseña" onclick="eliminarResenaAdmin(${Number(r.dbId)})" style="border:0;background:none;color:var(--text-soft)"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+          <p style="font-size:12.5px;color:var(--text-mid);margin:8px 0 0">"${escapeHtml(r.comment || '')}"</p>
+        </div>`).join('')}</div>`}
+  `;
+}
+
+async function eliminarResenaAdmin(id){
+  if(!confirm('¿Eliminar esta reseña? Esta acción no se puede deshacer.')) return;
+  try{
+    const { error } = await supabaseClient.from('resenas').delete().eq('id', id);
+    if(error){ console.error('Error eliminando reseña:', error); showToast('No se pudo eliminar la reseña.'); return; }
+    data.resenas = (data.resenas || []).filter(r => Number(r.dbId) !== Number(id));
+    renderResenasAdmin();
+    showToast('Reseña eliminada');
+  }catch(e){ console.error('Supabase (eliminar reseña):', e); showToast('No se pudo eliminar la reseña.'); }
+}
+
 function renderDashboard(){
   const rows = data.citas;
   const todayISO = new Date().toISOString().slice(0,10);
@@ -2440,7 +2580,47 @@ function renderReportes(){
   const rows = getFilteredVentas();
   const total = rows.reduce((a,v)=>a + parseInt(v.total.replace(/[^\d]/g,'')||0), 0);
 
+  // Resumen completo: citas, reseñas, servicios y productos (se recalcula solo con los datos reales)
+  const citasResumen = ['Pendiente','Confirmada','En proceso','Completada','Cancelada']
+    .map(st => ({ st, n: data.citas.filter(c => c.status === st).length }));
+  const resenasResumen = data.resenas || [];
+  const promResenas = resenasResumen.length
+    ? (resenasResumen.reduce((s,r) => s + (Number(r.stars)||0), 0) / resenasResumen.length).toFixed(1) : '—';
+  const lineasResumen = data.ventaLineas || [];
+  const serviciosVendidos = lineasResumen.filter(l => l.tipo === 'servicio').reduce((s,l) => s + (Number(l.cantidad)||0), 0);
+  const productosVendidos = lineasResumen.filter(l => l.tipo === 'producto').reduce((s,l) => s + (Number(l.cantidad)||0), 0);
+  const promedioPrecioServicio = (() => {
+    const servs = lineasResumen.filter(l => l.tipo === 'servicio' && l.subtotal);
+    if(!servs.length) return 0;
+    return Math.round(servs.reduce((s,l) => s + (Number(l.subtotal)||0), 0) / servs.reduce((s,l) => s + (Number(l.cantidad)||1), 0));
+  })();
+
+  const resumenCards = `
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-lg-3"><div class="card-soft p-3">
+        <div style="font-size:12px;color:var(--text-soft)">Citas totales</div>
+        <div style="font-size:22px;font-weight:700;color:var(--plum)">${data.citas.length}</div>
+        <div style="font-size:11.5px;color:var(--text-mid)">${citasResumen.map(c => `${c.st}: ${c.n}`).join(' · ')}</div>
+      </div></div>
+      <div class="col-6 col-lg-3"><div class="card-soft p-3">
+        <div style="font-size:12px;color:var(--text-soft)">Reseñas</div>
+        <div style="font-size:22px;font-weight:700;color:var(--plum)">${resenasResumen.length} <span style="font-size:13px;font-weight:500">· ★ ${promResenas}</span></div>
+        <div style="font-size:11.5px;color:var(--text-mid)">Opiniones publicadas por clientas</div>
+      </div></div>
+      <div class="col-6 col-lg-3"><div class="card-soft p-3">
+        <div style="font-size:12px;color:var(--text-soft)">Servicios vendidos</div>
+        <div style="font-size:22px;font-weight:700;color:var(--plum)">${serviciosVendidos}</div>
+        <div style="font-size:11.5px;color:var(--text-mid)">Ticket medio: ${formatPrecio(promedioPrecioServicio)}</div>
+      </div></div>
+      <div class="col-6 col-lg-3"><div class="card-soft p-3">
+        <div style="font-size:12px;color:var(--text-soft)">Productos vendidos</div>
+        <div style="font-size:22px;font-weight:700;color:var(--plum)">${productosVendidos}</div>
+        <div style="font-size:11.5px;color:var(--text-mid)">Unidades despachadas</div>
+      </div></div>
+    </div>`;
+
   document.getElementById('page-reportes').innerHTML = `
+    ${resumenCards}
     <div class="card-soft p-3 mb-3">
       <div class="d-flex flex-wrap gap-2 align-items-end">
         <div><label class="form-label-sm d-block">Desde</label><input type="date" class="form-control form-control-login" style="padding-left:.8rem" id="rep-from" value="${reportFilter.from}" onchange="onReportFilterChange()"></div>
@@ -2474,8 +2654,8 @@ function renderReportes(){
         <span style="font-size:13px;color:var(--text-soft)">${rows.length} registro${rows.length!==1?'s':''} · Total: $${total.toLocaleString('es-CO')}</span>
       </div>
       ${rows.length === 0 ? `<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-graph-up"></i></div>Sin resultados para los filtros aplicados</div>` :
-      `<table class="table tbl mb-0"><thead><tr><th>ID</th><th>Cliente</th><th>Servicio/Producto</th><th>Estilista</th><th>Método</th><th>Fecha</th><th>Total</th></tr></thead>
-      <tbody>${rows.map(v=>`<tr><td>${escapeHtml(v.id)}</td><td>${escapeHtml(v.client)}</td><td>${escapeHtml(v.items)}</td><td>${escapeHtml(v.staff)}</td><td>${escapeHtml(v.method)}</td><td>${escapeHtml(v.date)}</td><td class="fw-medium">${escapeHtml(v.total)}</td></tr>`).join('')}</tbody></table>`}
+      `<table class="table tbl mb-0"><thead><tr><th>ID</th><th>Cliente</th><th>Servicio/Producto</th><th>Estilista</th><th>Método</th><th>Pago</th><th>Fecha</th><th>Total</th></tr></thead>
+      <tbody>${rows.map(v=>`<tr><td>${escapeHtml(v.id)}</td><td>${escapeHtml(v.client)}</td><td>${escapeHtml(v.items)}</td><td>${escapeHtml(v.staff)}</td><td>${escapeHtml(v.method)}</td><td>${badge(v.paymentStatus)}</td><td>${escapeHtml(v.date)}</td><td class="fw-medium">${escapeHtml(v.total)}</td></tr>`).join('')}</tbody></table>`}
     </div>`;
   drawRevenueChart('revenueChart', rows); drawDonut('donutChart2', computeServiceShare(rows.map(v=>v.dbId).filter(Boolean), 5));
 }
@@ -2494,7 +2674,7 @@ function exportReporteExcel(){
   const rows = getFilteredVentas();
   if(rows.length === 0){ showToast('No hay datos para exportar con estos filtros.'); return; }
   const ws = XLSX.utils.json_to_sheet(rows.map(v=>({
-    ID:v.id, Cliente:v.client, 'Servicio/Producto':v.items, Estilista:v.staff, Método:v.method, Fecha:v.date, Total:v.total
+    ID:v.id, Cliente:v.client, 'Servicio/Producto':v.items, Estilista:v.staff, Método:v.method, Pago:v.paymentStatus, Referencia:v.reference, Fecha:v.date, Total:v.total
   })));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Reporte');
@@ -2508,8 +2688,8 @@ function exportReportePDF(){
   const doc = new jsPDF();
   doc.setFontSize(14); doc.text((window.nombreNegocioActual || 'Spa Lili Stilo') + ' — Reporte de ventas', 14, 16);
   doc.setFontSize(9); doc.text(`Generado: ${new Date().toLocaleDateString('es-CO')}`, 14, 22);
-  const head = [['ID','Cliente','Servicio/Producto','Estilista','Método','Fecha','Total']];
-  const body = rows.map(v=>[v.id, v.client, v.items, v.staff, v.method, v.date, v.total]);
+  const head = [['ID','Cliente','Servicio/Producto','Estilista','Método','Pago','Fecha','Total']];
+  const body = rows.map(v=>[v.id, v.client, v.items, v.staff, v.method, v.paymentStatus, v.date, v.total]);
   doc.autoTable({ head, body, startY:28, styles:{fontSize:8} });
   doc.save('reporte_ventas_lilistilo.pdf');
   showToast('Reporte exportado en PDF');
@@ -2525,6 +2705,9 @@ async function loadConfiguracionFromSupabase(){
       telefono: row.telefono || '', direccion: row.direccion || '',
       anticipoActivo: !!row.anticipo_activo, anticipoPorcentaje: row.anticipo_porcentaje ?? 30,
       wompiPublicKey: row.wompi_public_key || '',
+      wompiActivo: !!row.wompi_activo, wompiModo: row.wompi_modo || 'sandbox',
+      wompiIntegrityConfigured: !!row.wompi_integrity_key,
+      wompiEventsConfigured: !!row.wompi_events_key,
       fidelidadActivo: row.fidelidad_activo !== false,
       fidelidadUmbralBronce: row.fidelidad_umbral_bronce ?? 5,
       fidelidadUmbralPlata: row.fidelidad_umbral_plata ?? 10,
@@ -2546,6 +2729,8 @@ async function guardarConfiguracion(){
     anticipo_activo: document.getElementById('cfg-anticipo-activo').checked,
     anticipo_porcentaje: parseInt(document.getElementById('cfg-anticipo-pct').value, 10) || 30,
     wompi_public_key: document.getElementById('cfg-wompi-key').value.trim(),
+    wompi_activo: document.getElementById('cfg-wompi-activo').checked,
+    wompi_modo: document.getElementById('cfg-wompi-modo').value,
     fidelidad_activo: document.getElementById('cfg-fidelidad-activo').checked,
     fidelidad_umbral_bronce: parseInt(document.getElementById('cfg-fid-bronce-umbral').value, 10) || 5,
     fidelidad_umbral_plata: parseInt(document.getElementById('cfg-fid-plata-umbral').value, 10) || 10,
@@ -2554,12 +2739,20 @@ async function guardarConfiguracion(){
     fidelidad_premio_plata: document.getElementById('cfg-fid-plata-premio').value,
     fidelidad_premio_oro: document.getElementById('cfg-fid-oro-premio').value
   };
+  const integrityNueva = document.getElementById('cfg-wompi-integrity').value.trim();
+  const eventsNueva = document.getElementById('cfg-wompi-events').value.trim();
+  // Solo se sobrescribe una llave secreta si la administradora escribe una nueva.
+  if(integrityNueva) c.wompi_integrity_key = integrityNueva;
+  if(eventsNueva) c.wompi_events_key = eventsNueva;
   try{
     const { error } = await supabaseClient.from('configuracion_negocio').update(c).eq('id', 1);
-    if(error){ console.error('Error guardando configuración:', error); showToast('No se pudo guardar. Revisa la tabla configuracion_negocio.'); return; }
+    if(error){ console.error('Error guardando configuración:', error); showToast('No se pudo guardar. Ejecuta actualizacion_resenas_pagos.sql en Supabase y vuelve a intentar.'); return; }
     data.configuracion = {
       nombreNegocio:c.nombre_negocio, correoContacto:c.correo_contacto, telefono:c.telefono, direccion:c.direccion,
       anticipoActivo:c.anticipo_activo, anticipoPorcentaje:c.anticipo_porcentaje, wompiPublicKey:c.wompi_public_key,
+      wompiActivo:c.wompi_activo, wompiModo:c.wompi_modo,
+      wompiIntegrityConfigured: data.configuracion.wompiIntegrityConfigured || !!integrityNueva,
+      wompiEventsConfigured: data.configuracion.wompiEventsConfigured || !!eventsNueva,
       fidelidadActivo:c.fidelidad_activo, fidelidadUmbralBronce:c.fidelidad_umbral_bronce,
       fidelidadUmbralPlata:c.fidelidad_umbral_plata, fidelidadUmbralOro:c.fidelidad_umbral_oro,
       fidelidadPremioBronce:c.fidelidad_premio_bronce, fidelidadPremioPlata:c.fidelidad_premio_plata, fidelidadPremioOro:c.fidelidad_premio_oro
@@ -2580,17 +2773,34 @@ function renderConfiguracion(){
       <div class="mb-3"><label class="form-label-sm d-block">Dirección</label><input id="cfg-direccion" class="form-control form-control-login" style="padding-left:.8rem" value="${escapeHtml(c.direccion)}"></div>
     </div>
     <div class="card-soft p-3" style="max-width:520px">
-      <p class="fw-medium mb-1" style="font-size:14px;color:var(--plum)">Pago en línea (anticipo)</p>
-      <p class="page-sub mb-3">Cobra un anticipo con Wompi cuando la clienta agenda, para reducir citas fantasma. Requiere una cuenta en Wompi — ver pagos_en_linea.sql para la guía completa.</p>
+      <p class="fw-medium mb-1" style="font-size:14px;color:var(--plum)">Pagos en línea reales (Wompi)</p>
+      <p class="page-sub mb-3">Activa los pagos reales de la tienda y los anticipos de citas. La llave de integridad y la de eventos se guardan en la base y nunca se muestran en el navegador. Ejecuta <b>actualizacion_resenas_pagos.sql</b> en Supabase SQL Editor antes de configurar.</p>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="cfg-wompi-activo" ${c.wompiActivo?'checked':''}>
+        <label class="form-check-label" style="font-size:13px" for="cfg-wompi-activo">Aceptar pagos en línea con Wompi</label>
+      </div>
+      <div class="mb-3"><label class="form-label-sm d-block">Entorno</label>
+        <select id="cfg-wompi-modo" class="form-select form-select-sm" style="padding-left:.6rem">
+          <option value="sandbox" ${c.wompiModo==='sandbox'?'selected':''}>Sandbox (pruebas)</option>
+          <option value="produccion" ${c.wompiModo==='produccion'?'selected':''}>Producción (dinero real)</option>
+        </select>
+      </div>
+      <div class="mb-3"><label class="form-label-sm d-block">Llave pública de Wompi</label><input id="cfg-wompi-key" class="form-control form-control-login" style="padding-left:.8rem" placeholder="pub_prod_... / pub_test_..." value="${escapeHtml(c.wompiPublicKey)}"></div>
+      <div class="mb-3"><label class="form-label-sm d-block">Llave de integridad (secret)</label>
+        <input id="cfg-wompi-integrity" type="password" class="form-control form-control-login" style="padding-left:.8rem" placeholder="${c.wompiIntegrityConfigured ? 'Ya configurada. Deja vacío para conservarla' : 'integrity_prod_...'}" autocomplete="new-password">
+      </div>
+      <div class="mb-3"><label class="form-label-sm d-block">Llave de eventos / webhooks</label>
+        <input id="cfg-wompi-events" type="password" class="form-control form-control-login" style="padding-left:.8rem" placeholder="${c.wompiEventsConfigured ? 'Ya configurada. Deja vacío para conservarla' : 'events_prod_...'}" autocomplete="new-password">
+        <p style="font-size:11.5px;color:var(--text-soft);margin-top:4px">La llave de eventos se usa en la Edge Function <b>wompi-webhook</b> para confirmar los pagos automáticamente.</p>
+      </div>
       <div class="form-check form-switch mb-3">
         <input class="form-check-input" type="checkbox" role="switch" id="cfg-anticipo-activo" ${c.anticipoActivo?'checked':''}>
-        <label class="form-check-label" style="font-size:13px" for="cfg-anticipo-activo">Cobrar anticipo al agendar</label>
+        <label class="form-check-label" style="font-size:13px" for="cfg-anticipo-activo">Cobrar anticipo al agendar (solo si Wompi está activo)</label>
       </div>
       <div class="mb-3"><label class="form-label-sm d-block">Porcentaje de anticipo</label>
         <div class="input-group"><input id="cfg-anticipo-pct" type="number" min="1" max="100" class="form-control form-control-login" style="padding-left:.8rem" value="${c.anticipoPorcentaje}"><span class="input-group-text">%</span></div>
       </div>
-      <div class="mb-3"><label class="form-label-sm d-block">Llave pública de Wompi</label><input id="cfg-wompi-key" class="form-control form-control-login" style="padding-left:.8rem" placeholder="pub_prod_..." value="${escapeHtml(c.wompiPublicKey)}"></div>
-      <p style="font-size:11.5px;color:var(--text-soft)">La llave pública es segura de compartir; nunca pegues aquí tu llave privada ni tus secretos.</p>
+      <p style="font-size:11.5px;color:var(--text-soft)">Nunca pegues aquí la llave privada de Wompi. La página no muestra las llaves guardadas.</p>
     </div>
     <div class="card-soft p-3 mt-3" style="max-width:520px">
       <p class="fw-medium mb-1" style="font-size:14px;color:var(--plum)">Programa de fidelidad</p>

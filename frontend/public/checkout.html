@@ -53,9 +53,12 @@
       <h3>2. ¿Cómo quieres pagar?</h3>
       <div class="metodos">
         <label class="metodo"><input type="radio" name="metodoPago" value="1" checked><span class="metodo-ico">💵</span><span><b>Efectivo en tienda</b><small>Pagas cuando recoges tu pedido en el spa.</small></span></label>
-        <label class="metodo"><input type="radio" name="metodoPago" value="2"><span class="metodo-ico">📱</span><span><b>Nequi</b><small>Pago en línea por la pasarela de Wompi.</small></span></label>
-        <label class="metodo"><input type="radio" name="metodoPago" value="3"><span class="metodo-ico">🏦</span><span><b>Transferencia Bancolombia</b><small>Pago en línea por la pasarela de Wompi.</small></span></label>
-        <label class="metodo"><input type="radio" name="metodoPago" value="4"><span class="metodo-ico">💳</span><span><b>Tarjeta con Wompi</b><small>Débito o crédito. Spa Lili Stilo no guarda los datos de tu tarjeta.</small></span></label>
+        <label class="metodo" data-online="1"><input type="radio" name="metodoPago" value="2"><span class="metodo-ico">📱</span><span><b>Nequi</b><small>Pago en línea real por la pasarela de Wompi.</small></span></label>
+        <label class="metodo" data-online="1"><input type="radio" name="metodoPago" value="3"><span class="metodo-ico">🏦</span><span><b>Transferencia Bancolombia</b><small>Pago en línea real por la pasarela de Wompi.</small></span></label>
+        <label class="metodo" data-online="1"><input type="radio" name="metodoPago" value="4"><span class="metodo-ico">💳</span><span><b>Tarjeta con Wompi</b><small>Débito o crédito. Spa Lili Stilo no guarda los datos de tu tarjeta.</small></span></label>
+      </div>
+      <div id="pago-en-linea-aviso" class="mini" hidden style="margin-top:10px;color:var(--text-soft)">
+        El pago en línea estará disponible cuando la administradora configure las llaves de Wompi. Por ahora puedes pagar en efectivo al recoger tu pedido.
       </div>
     </div>
 
@@ -73,7 +76,7 @@
     <div class="resumen-fila resumen-total"><span>Total</span><span id="r-total">$0</span></div>
     <button class="btn-pedido" id="btn-enviar" onclick="enviarPedido()">Enviar pedido · <span id="btn-total">$0</span></button>
     <div class="seguro">
-      <p>🔒 Al enviar el pedido lo registramos y te mostramos cómo pagarlo según el método que elegiste.</p>
+      <p>🔒 Los pagos en línea se procesan directamente en Wompi. El pedido queda en verificación hasta que Wompi confirme el pago.</p>
       <p>💬 ¿Necesitas ayuda? <a id="link-ayuda" href="https://wa.me/573217464430" target="_blank" rel="noopener">Escríbenos por WhatsApp ›</a></p>
     </div>
   </aside>
@@ -113,7 +116,6 @@
 <script src="supabase-config.js"></script>
 <script src="tienda.js"></script>
 <script>
-  const WOMPI_LINK = 'https://checkout.wompi.co/l/VPOS_XwfPW5';
   const METODOS = {
     '1': { nombre:'Efectivo en tienda', enLinea:false },
     '2': { nombre:'Nequi', enLinea:true },
@@ -129,6 +131,86 @@
   let carrito = leerCarrito().filter(p => p.seleccionado !== false);
   let sesion = null;
   let enviando = false;
+  let wompi = { activo:false, publicKey:'', integrityConfigured:false, mode:'sandbox' };
+
+  function metodoActual(){
+    const radio = document.querySelector('input[name="metodoPago"]:checked');
+    return METODOS[radio ? radio.value : '1'];
+  }
+  function wompiDisponible(){
+    return !!(wompi.activo && wompi.publicKey && wompi.integrityConfigured);
+  }
+  function aplicarMetodosPago(){
+    const disponible = wompiDisponible();
+    document.querySelectorAll('label.metodo[data-online]').forEach(label => {
+      label.style.display = disponible ? '' : 'none';
+      const input = label.querySelector('input');
+      if(input) input.disabled = !disponible;
+    });
+    const aviso = $('pago-en-linea-aviso');
+    if(aviso) aviso.hidden = disponible;
+    if(!disponible){
+      const cash = document.querySelector('input[name="metodoPago"][value="1"]');
+      if(cash) cash.checked = true;
+    }
+  }
+  async function cargarConfigPago(){
+    if(!hayBD){ aplicarMetodosPago(); return; }
+    try{
+      const { data: row } = await supabaseClient.from('configuracion_negocio')
+        .select('wompi_activo, wompi_public_key, wompi_modo').eq('id', 1).maybeSingle();
+
+      // Si Wompi está apagado o sin llave pública, no se pide la firma todavía
+      // (así no se llama a la función que aún no exista por la migración).
+      if(row && row.wompi_activo && row.wompi_public_key){
+        try{
+          const { data, error } = await supabaseClient.rpc('wompi_estado_config');
+          if(!error && data && data.ok){
+            wompi = {
+              activo: !!data.activo,
+              publicKey: data.publicKey || '',
+              integrityConfigured: !!data.integrityConfigured,
+              mode: data.mode || 'sandbox'
+            };
+          }else if(row){
+            wompi = {
+              activo: !!row.wompi_activo,
+              publicKey: row.wompi_public_key || '',
+              // Si la migración aún no está aplicada no podemos saber si existe la llave de integridad.
+              integrityConfigured: true,
+              mode: row.wompi_modo || 'sandbox'
+            };
+          }
+        }catch(e){ console.error('Supabase (estado de Wompi):', e); }
+      }
+    }catch(e){ console.error('Supabase (configuración de pago):', e); }
+    aplicarMetodosPago();
+  }
+  function generarReferencia(){
+    return 'LILI-' + Date.now() + '-' + Math.floor(Math.random() * 9000 + 1000);
+  }
+  async function firmarPagoWompi(referencia, monto){
+    const { data, error } = await supabaseClient.rpc('wompi_firma_checkout', {
+      p_reference: referencia,
+      p_amount_cents: Math.round(monto * 100),
+      p_currency: 'COP'
+    });
+    if(error) throw error;
+    if(!data || !data.ok || !data.signature) throw new Error((data && data.motivo) || 'No se pudo firmar el pago');
+    return data;
+  }
+  function urlCheckoutWompi(firma){
+    const retorno = new URL('pago-resultado.html', window.location.href).toString();
+    const params = new URLSearchParams({
+      'public-key': firma.publicKey,
+      currency: firma.currency || 'COP',
+      'amount-in-cents': String(firma.amountInCents),
+      reference: firma.reference,
+      'signature:integrity': firma.signature,
+      'redirect-url': retorno
+    });
+    return 'https://checkout.wompi.co/p/?' + params.toString();
+  }
 
   const total = () => carrito.reduce((a, p) => a + p.precio * p.cantidad, 0);
   const unidades = () => carrito.reduce((a, p) => a + p.cantidad, 0);
@@ -281,6 +363,11 @@
     cerrarProceso();
     if(!carrito.length){ aviso('Tu carrito está vacío'); return; }
     if(!validar(d)) return;
+    const enLinea = METODOS[d.opcion].enLinea;
+    if(enLinea && !wompiDisponible()){
+      aviso('El pago en línea aún no está habilitado. Elige efectivo en tienda o pídele a la administradora que configure Wompi.');
+      return;
+    }
     if(!sesion) await revisarSesion();
     if(!sesion){
       aviso('Inicia sesión para completar tu compra.');
@@ -294,19 +381,31 @@
 
     const guia = 'LILI-' + Date.now().toString().slice(-6);
     const montoTotal = total();
+    const referencia = enLinea ? generarReferencia() : null;
+    let firma = null;
     let ventaId = null;
     try{
-      await paso(1, async () => { await espera(300); });
+      await paso(1, async () => {
+        if(enLinea) firma = await firmarPagoWompi(referencia, montoTotal);
+        else await espera(300);
+      });
 
       await paso(2, async () => {
         const correo = sesion.user.email;
         let clienteId = await buscarCliente(correo, d.celular);
         if(!clienteId) clienteId = await crearCliente(d.nombre, correo, d.celular);
-        const base = { cliente_id: clienteId, empleado_id: null, metodo_pago: d.metodo_pago, total: montoTotal };
+        const base = {
+          cliente_id: clienteId, empleado_id: null, metodo_pago: d.metodo_pago, total: montoTotal,
+          estado_pago: enLinea ? 'Pendiente' : 'Pago en tienda'
+        };
+        if(enLinea) base.referencia_pago = referencia;
         let r = await supabaseClient.from('ventas')
           .insert({ ...base, cedula: d.cedula, direccion: d.direccion, ciudad: d.ciudad, estado_envio: 'Empaquetado', numero_guia: guia })
           .select('id').single();
         if(r.error){
+          if(enLinea){
+            throw new Error('Falta ejecutar la migración de pagos en Supabase: ' + (r.error.message || 'columnas nuevas'));
+          }
           // Si la tabla ventas aún no tiene las columnas de envío, se guarda la venta básica
           console.warn('Venta con datos de envío rechazada, se guarda la venta básica:', r.error);
           r = await supabaseClient.from('ventas').insert(base).select('id').single();
@@ -334,16 +433,34 @@
 
       await paso(4, async () => { await espera(300); });
 
+      let pagoUrl = null;
+      if(enLinea){
+        pagoUrl = urlCheckoutWompi(firma);
+        try{
+          localStorage.setItem('liliPagoPendiente', JSON.stringify({
+            referencia, ventaId, guia, total: montoTotal, creado: Date.now()
+          }));
+        }catch(e){}
+      }
+
       $('proceso-anillo').className = 'proceso-anillo fin';
       $('proceso-titulo').textContent = '¡Listo!';
-      $('proceso-sub').textContent = 'Tu pedido quedó registrado.';
+      $('proceso-sub').textContent = enLinea
+        ? 'Tu pedido quedó reservado. Ahora completa el pago seguro con Wompi.'
+        : 'Tu pedido quedó registrado.';
       await espera(650);
-      mostrarExito({ guia, total: montoTotal, datos: d, articulos: carrito.slice() });
+      mostrarExito({ guia, total: montoTotal, datos: d, articulos: carrito.slice(), enLinea, pagoUrl, referencia });
       carrito = [];
       guardarCarrito(pendientes.map(p => ({ ...p, seleccionado: true })));
+      if(enLinea && pagoUrl){
+        setTimeout(() => { window.location.href = pagoUrl; }, 1600);
+      }
     }catch(e){
       console.error('Supabase (checkout):', e);
-      mostrarError(d, ventaId ? 'El pedido se creó, pero no pudimos terminar el proceso.' : '');
+      const mensaje = e && /migración|columnas/i.test(String(e.message || ''))
+        ? 'Falta ejecutar actualizacion_resenas_pagos.sql en Supabase para guardar el pago real.'
+        : (ventaId ? 'El pedido se creó, pero no pudimos terminar el proceso.' : '');
+      mostrarError(d, mensaje);
     }finally{
       enviando = false;
       $('btn-enviar').disabled = false;
@@ -352,16 +469,15 @@
 
   /* ---------- pedido confirmado ---------- */
   function mostrarExito(p){
-    const d = p.datos, enLinea = METODOS[d.opcion].enLinea;
+    const d = p.datos, enLinea = p.enLinea;
     const primerNombre = d.nombre.split(/\s+/)[0];
-    const waComprobante = enlaceWhatsApp(`Hola, hice el pedido ${p.guia} por ${pesos(p.total)} (${d.metodo_pago}). Adjunto mi comprobante de pago.`);
-    const waDuda = enlaceWhatsApp(`Hola, tengo una pregunta sobre mi pedido ${p.guia}.`);
+    const waDuda = enlaceWhatsApp(`Hola, tengo una pregunta sobre mi pedido ${p.guia}${p.referencia ? ' (referencia ' + p.referencia + ')' : ''}.`);
     const pago = enLinea
       ? `<p>Método elegido: <b>${esc(d.metodo_pago)}</b></p>
          <p class="pago-monto">${pesos(p.total)}</p>
-         <a class="btn-pedido" href="${WOMPI_LINK}" target="_blank" rel="noopener">Pagar ahora con Wompi ›</a>
-         <p class="mini">Se abre la pasarela segura de Wompi en otra pestaña. Si te pide el valor, escribe ${pesos(p.total)}. Después de pagar, envíanos el comprobante para confirmar tu pedido.</p>
-         <a class="btn-wa" style="margin-top:12px" href="${waComprobante}" target="_blank" rel="noopener">Enviar comprobante por WhatsApp</a>`
+         <a class="btn-pedido" href="${esc(p.pagoUrl)}">Pagar ahora con Wompi ›</a>
+         <p class="mini">Te llevamos a la pasarela segura de Wompi. El pedido queda en verificación y se confirma automáticamente cuando Wompi reporta el pago aprobado. No necesitas enviar comprobantes.</p>
+         <p class="mini">Referencia de pago: <b>${esc(p.referencia || '')}</b></p>`
       : `<p>Método elegido: <b>Efectivo en tienda</b></p>
          <p class="pago-monto">${pesos(p.total)}</p>
          <p class="mini">Pagas en efectivo cuando recojas tu pedido en el spa. Ten a la mano tu número de pedido <b>${esc(p.guia)}</b>.</p>`;
@@ -369,8 +485,8 @@
     $('vista-exito').innerHTML = `
       <div class="exito-cab">
         <div class="exito-check">✓</div>
-        <h1>¡Pedido realizado!</h1>
-        <p>Gracias, ${esc(primerNombre)}. ${enLinea ? 'Solo falta completar el pago.' : 'Te esperamos en el spa.'}</p>
+        <h1>${enLinea ? '¡Pedido reservado!' : '¡Pedido realizado!'}</h1>
+        <p>Gracias, ${esc(primerNombre)}. ${enLinea ? 'Solo falta completar el pago seguro con Wompi.' : 'Te esperamos en el spa.'}</p>
         <span class="guia">Pedido ${esc(p.guia)}</span>
       </div>
       <div class="exito-grid">
@@ -379,7 +495,7 @@
           <ol class="linea">
             <li class="on"><b>Empaquetado</b><span>Estamos preparando tus productos</span></li>
             ${enLinea
-              ? `<li><b>Enviado</b><span>Sale cuando confirmemos tu pago</span></li>
+              ? `<li><b>En verificación</b><span>Se confirma cuando Wompi reporta el pago</span></li>
                  <li><b>En camino</b><span>${esc(d.direccion)}, ${esc(d.ciudad)}</span></li>`
               : `<li><b>Listo para recoger</b><span>Te esperamos en el spa</span></li>`}
             <li><b>Entregado</b></li>
@@ -409,6 +525,7 @@
   cargarEnvio();
   pintar();
   revisarSesion();
+  cargarConfigPago();
 </script>
 </body>
 </html>
