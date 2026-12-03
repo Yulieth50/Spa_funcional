@@ -66,6 +66,7 @@ frontend/
   vite.config.ts
 supabase/
   actualizacion_resenas_pagos.sql    Migración SQL para reseñas públicas y pagos reales
+  actualizacion_fotos_perfil.sql     Migración SQL para fotos de perfil y equipo (Storage)
   functions/wompi-webhook/           Edge Function que confirma pagos de Wompi
 backend/
   app/
@@ -85,8 +86,9 @@ backend/
 - Inicio con hero, espacios, servicios, productos, equipo, testimonios, FAQ, contacto y mapa.
 - Modo día/noche compartido por todas las páginas.
 - Carrito persistente y checkout con métodos de pago (efectivo en tienda o pago real con Wompi).
-- Registro e inicio de sesión de clientas.
-- Panel de clienta: citas, compras, favoritos, fidelidad, lista de espera, notificaciones y perfil.
+- Registro e inicio de sesión con **un solo formulario**: el sistema detecta el perfil (clienta, trabajadora o administradora) y abre el panel que corresponde.
+- Panel de clienta: citas, compras, favoritos, fidelidad, lista de espera, notificaciones, perfil y **foto de perfil real** (se guarda en Supabase, nunca simulada).
+- Sección "Nuestro equipo" con la foto real de cada trabajadora; la administradora no aparece en esa lista pública.
 - Agendamiento con calendario, disponibilidad, estilista y anticipo.
 - Reseñas abiertas a todas las personas desde la página de inicio (sin necesitar una cita).
 - Panel de administración: dashboard, citas, lista de espera, clientes, reseñas, empleadas, horarios, servicios, productos, ventas, reportes, auditoría y configuración.
@@ -134,6 +136,30 @@ https://TU-PROYECTO.supabase.co/functions/v1/wompi-webhook
 ```
 
 Sin esta función, el pedido queda en **Pendiente / En verificación** hasta que un admin confirme el pago manualmente.
+
+## Fotos de perfil y equipo
+
+### Migración SQL (una vez)
+
+En Supabase → **SQL Editor**, ejecuta el archivo completo:
+
+```text
+supabase/actualizacion_fotos_perfil.sql
+```
+
+Esto habilita:
+
+- Columna `clientes.foto` para guardar la foto real de la clienta.
+- Rutas reales de cada foto en `empleados.imagen` (incluida la admin, que usa `img/Rol/logo2.png`).
+- Bucket público `fotos-perfil` de Supabase Storage con permisos de lectura pública y subida solo con sesión iniciada.
+
+Si la migración no está ejecutada, la web lo indica con un mensaje claro al subir la foto (no se simula el guardado).
+
+### Comportamiento
+
+- **Login único**: un solo formulario en `inicio.html`; tras entrar, se lee `usuarios.rol` y se abre `admin.html`, `trabajadora.html` o el panel de clienta.
+- **Equipo**: "Nuestro equipo" muestra a las 8 trabajadoras con su foto (Lili/admin queda oculta de esa lista).
+- **Foto de la clienta**: se comprime en el navegador (máx. 480 px), se sube al bucket `fotos-perfil` y se guarda la URL en `clientes.foto`; si el bucket aún no existe, se guarda la imagen comprimida en la misma columna como respaldo.
 
 ## Compilación de la migración React
 

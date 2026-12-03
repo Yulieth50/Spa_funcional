@@ -2015,19 +2015,35 @@ function aiGetReply(raw){
 <script>
 // Fotos reales de las empleadas en los paneles (si el archivo no existe, se mantienen las iniciales)
 (function(){
-  var BASE='img/Trabajadoras-Perfil/';
-  var FOTOS={'Juliana Garcia':BASE+'Juliana.png','Sara Molina':BASE+'Sara.png','Estefania Rendon':BASE+'Estefania.png','Laura Castillo':BASE+'Laura.png'};
-  var CON_CIRCULO=['Sara Molina','Estefania Rendon','Laura Castillo']; // estas fotos ya traen su círculo: se acercan un poco
+  var FOTOS={
+    'stefania':'img/Trabajadoras-Perfil/Estefania.png',
+    'estefania rendon':'img/Trabajadoras-Perfil/Estefania.png',
+    'sara':'img/Trabajadoras-Perfil/Sara.png',
+    'sara molina':'img/Trabajadoras-Perfil/Sara.png',
+    'laura':'img/Trabajadoras-Perfil/Laura.png',
+    'laura castillo':'img/Trabajadoras-Perfil/Laura.png',
+    'juliana':'img/Trabajadoras-Perfil/Juliana.png',
+    'juliana garcia':'img/Trabajadoras-Perfil/Juliana.png',
+    'laura gomez':'img/Rol/Admin.png',
+    'ana torres':'img/Rol/manicurista.png',
+    'camila diaz':'img/Rol/Especialista-Color.png',
+    'andrea morales':'img/Trabajadoras-Perfil/Ejemplo.png',
+    'lili':'img/Rol/logo2.png'
+  };
+  // Estas fotos ya traen su propio círculo dibujado: se acercan un poco
+  var CON_CIRCULO=['img/Trabajadoras-Perfil/Sara.png','img/Trabajadoras-Perfil/Laura.png','img/Trabajadoras-Perfil/Estefania.png','img/Trabajadoras-Perfil/Ejemplo.png'];
   var obs, pendiente;
+  function normalizarNombre(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
+  function urlFoto(nombre){ return FOTOS[normalizarNombre(nombre)] || null; }
   function poner(el,nombre){
-    var url=FOTOS[nombre];
+    var url=urlFoto(nombre);
     if(!url||el.dataset.foto===nombre) return;
     var img=new Image();
     img.onload=function(){
       el.dataset.foto=nombre;
       el.style.backgroundImage='url("'+url+'")';
-      el.style.backgroundSize=CON_CIRCULO.indexOf(nombre)>-1?'120%':'cover';
-      el.style.backgroundPosition=CON_CIRCULO.indexOf(nombre)>-1?'center':'center 15%';
+      el.style.backgroundSize=CON_CIRCULO.indexOf(url)>-1?'120%':'cover';
+      el.style.backgroundPosition=CON_CIRCULO.indexOf(url)>-1?'center':'center 15%';
       el.style.backgroundRepeat='no-repeat';
       el.textContent='';
     };

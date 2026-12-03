@@ -216,8 +216,6 @@ html{scrollbar-color:var(--rose-mid) var(--cream-deep);scroll-behavior:smooth}
 /* ── CART / LOGIN MODALS ── */
 .modal-custom .modal-content{border-radius:10px;border:none;background:var(--warm-white)}
 .login-logo-mark{width:48px;height:48px;border-radius:50%;background:var(--plum);display:flex;align-items:center;justify-content:center;color:var(--rose-mid);font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:600;margin:0 auto 8px}
-.login-tab-btn{flex:1;padding:10px;text-align:center;font-size:12px;font-weight:500;letter-spacing:.3px;text-transform:uppercase;color:var(--text-soft);cursor:pointer;border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none;transition:all .2s}
-.login-tab-btn.active{color:var(--rose-dark);border-bottom-color:var(--rose)}
 .role-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:3px;font-size:11px;font-weight:500;letter-spacing:.5px;text-transform:uppercase}
 .role-admin{background:#EEEDFE;color:#534AB7}
 .role-worker{background:#E1F5EE;color:#0F6E56}
@@ -774,14 +772,8 @@ section[id]{scroll-margin-top:76px}
       <div class="text-center mb-3">
         <img src="img/Rol/logo2.png" alt="Spa Lili Stilo" class="login-logo-img">
         <div class="font-serif fs-4 fw-semibold" style="color:var(--plum)">Spa Lili Stilo</div>
-        <div style="font-size:12px;color:var(--text-soft)">Inicia sesión en tu cuenta</div>
+        <div style="font-size:12px;color:var(--text-soft)">Un solo acceso para clientas, trabajadoras y administradora. El sistema reconoce tu perfil y abre tu panel.</div>
       </div>
-      <div class="d-flex border-bottom mb-3">
-        <button class="login-tab-btn active" onclick="switchRole('clienta',this)">Clienta</button>
-        <button class="login-tab-btn" onclick="switchRole('trabajadora',this)">Trabajadora</button>
-        <button class="login-tab-btn" onclick="switchRole('administrador',this)">Admin</button>
-      </div>
-      <div id="login-role-hint" class="role-badge role-client mb-3">Acceso para Clientas</div>
       <div class="alert alert-danger py-2 small d-none" id="login-error">Correo o contraseña incorrectos.</div>
       <div class="alert alert-success py-2 small d-none" id="login-success">¡Bienvenida! Abriendo tu panel...</div>
       <div class="mb-3">
@@ -1152,6 +1144,15 @@ section[id]{scroll-margin-top:76px}
   <div class="client-tab-panel d-none" id="client-tab-perfil">
     <div class="fw-500 mb-3" style="font-size:14px;color:var(--plum)">Mi información personal</div>
     <div class="row g-3" style="max-width:480px">
+      <div class="col-12 d-flex align-items-center gap-3">
+        <div class="cl-avatar" id="cp-avatar" style="width:72px;height:72px;font-size:2rem">L</div>
+        <div>
+          <button class="btn-next-step" style="padding:8px 16px;font-size:13px" onclick="document.getElementById('cp-photo-input').click()"><i class="bi bi-camera me-1"></i>Subir foto de perfil</button>
+          <input type="file" id="cp-photo-input" accept="image/png,image/jpeg,image/webp" class="d-none" onchange="subirFotoPerfil(this)">
+          <div style="font-size:11.5px;color:var(--text-soft);margin-top:6px">Se guarda en tu cuenta (PNG o JPG, se comprime automáticamente)</div>
+          <div id="cp-photo-error" class="d-none" style="font-size:11.5px;color:#B3261E;margin-top:4px"></div>
+        </div>
+      </div>
       <div class="col-12"><label class="form-label-custom">Nombre completo</label><input class="form-input-custom" id="cp-name" placeholder="Tu nombre completo"></div>
       <div class="col-12"><label class="form-label-custom">Correo electrónico</label><input class="form-input-custom" id="cp-email" type="email" placeholder="tucorreo@email.com" readonly style="opacity:.75;cursor:not-allowed" title="El correo es tu usuario de acceso y no se puede cambiar desde aquí"></div>
       <div class="col-12"><label class="form-label-custom">WhatsApp</label><input class="form-input-custom" id="cp-tel" type="tel" placeholder="3217464430"></div>
@@ -1704,6 +1705,15 @@ async function crearClienteConCorreo(nombre, correo, telefono){
     const { data, error } = await supabaseClient.from('clientes').insert(fila).select('id').single();
     if(!error) return { data, error: null };
     ultimo = error;
+    // El teléfono puede estar registrado por otra clienta (familiares que comparten
+    // el mismo número): se crea la ficha sin teléfono para no bloquear el registro.
+    if(error && error.code === '23505' && telefono){
+      const sinTelefono = { nombre };
+      sinTelefono[col] = correo;
+      const reintento = await supabaseClient.from('clientes').insert(sinTelefono).select('id').single();
+      if(!reintento.error) return { data: reintento.data, error: null };
+      ultimo = reintento.error;
+    }
   }
   return { data: null, error: ultimo };
 }
@@ -1778,23 +1788,13 @@ function showToast(msg, tipo){
 }
 
 // ── LOGIN ──
-let currentRole='clienta';
+// Un solo formulario. El rol (clienta, trabajadora o administradora) se lee del
+// perfil guardado en Supabase y con él se abre el panel correspondiente.
 const USERS={
   clienta:{email:''},
   trabajadora:{email:''},
   administrador:{email:''}
 };
-function switchRole(role,tab){
-  currentRole=role;
-  document.querySelectorAll('.login-tab-btn').forEach(t=>t.classList.remove('active'));
-  tab.classList.add('active');
-  const hint=document.getElementById('login-role-hint');
-  const labels={clienta:'Acceso para Clientas',trabajadora:'Acceso para Trabajadoras',administrador:'Acceso para Administradores'};
-  const cls={clienta:'role-client',trabajadora:'role-worker',administrador:'role-admin'};
-  hint.textContent=labels[role];hint.className='role-badge '+cls[role]+' mb-3';
-  document.getElementById('login-error').classList.add('d-none');
-  document.getElementById('login-success').classList.add('d-none');
-}
 
 /* ---------------- validación de formato ---------------- */
 function isValidEmail(email){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()); }
@@ -1865,13 +1865,6 @@ let perfilFinal = await asegurarPerfilCliente(
 );
 
 let rol = String(perfilFinal?.rol || '').toLowerCase().trim();
-
-// Si eligió Trabajadora pero no tiene perfil, NO mandarla como clienta
-if(!rol && currentRole === 'trabajadora'){
-  if(err){ err.textContent = 'Esta cuenta no tiene perfil de trabajadora. Pídele a la admin que te cree el perfil.'; err.classList.remove('d-none'); }
-  await supabaseClient.auth.signOut();
-  return;
-}
 if(!rol) rol = 'clienta';
 if(rol === 'cliente' || rol === 'clienta'){
   USERS.clienta.email = email;
@@ -1884,6 +1877,7 @@ if(rol === 'cliente' || rol === 'clienta'){
     document.getElementById('login-pass').value = '';
     if(ok) ok.classList.add('d-none');
 
+    // El sistema reconoce el perfil y abre el panel que corresponde.
     if(rol === 'administrador' || rol === 'admin'){
       sessionStorage.setItem('lilistilo_role', 'admin');
       window.location.href = 'admin.html';
@@ -1909,7 +1903,7 @@ function setClientGreeting(){
     primero=primero.charAt(0).toUpperCase()+primero.slice(1);
     const g=document.getElementById('cl-greeting'),a=document.getElementById('cl-avatar');
     if(g) g.textContent=primero?('Hola, '+primero):'Mi cuenta';
-    if(a) a.textContent=(primero||'L').charAt(0).toUpperCase();
+    if(a && !clientProfile.foto) a.textContent=(primero||'L').charAt(0).toUpperCase();
   }catch(e){}
 }
 function openDash(role){
@@ -1917,6 +1911,7 @@ function openDash(role){
   document.getElementById(map[role]).classList.add('open');
   if(role==='clienta'){
     setClientGreeting();
+    cargarFotoCliente();
     window.scrollTo(0,0);
     switchClientTab('citas');
     loadMisCitasFromSupabase();
@@ -1979,13 +1974,24 @@ document.querySelectorAll('input[type="password"]').forEach(function(inp){
 const SKEL_LINES = '<div class="empty-state"><div class="skel" style="height:14px;width:70%;margin:10px auto"></div><div class="skel" style="height:14px;width:50%;margin:10px auto"></div><div class="skel" style="height:14px;width:60%;margin:10px auto"></div></div>';
 const SKEL_NEXT = '<div class="next-card" style="background:var(--rose-pale)"><div class="skel" style="width:76px;height:76px"></div><div style="flex:1;min-width:180px"><div class="skel" style="height:12px;width:90px;margin-bottom:10px"></div><div class="skel" style="height:24px;width:60%;margin-bottom:8px"></div><div class="skel" style="height:12px;width:45%"></div></div></div>';
 const EQUIPO_RESPALDO = [
-  {nombre:'Juliana Garcia', especialidad:'Manicure y pedicure'},
-  {nombre:'Sara Molina', especialidad:'Corte & Estilo'},
-  {nombre:'Estefania Rendon', especialidad:'Manicure & Pedicure'},
-  {nombre:'Laura Castillo', especialidad:'Coloración & Alisado'}
+  {nombre:'Stefania', especialidad:'Manicure y Color'},
+  {nombre:'Sara', especialidad:'Manicure y Color'},
+  {nombre:'Laura', especialidad:'Manicure y Color'},
+  {nombre:'Juliana', especialidad:'Manicure y Color'},
+  {nombre:'Laura Gomez', especialidad:'Coloracion y cortes'},
+  {nombre:'Ana Torres', especialidad:'Manicure y pedicure'},
+  {nombre:'Camila Diaz', especialidad:'Coloracion y mechas'},
+  {nombre:'Andrea Morales', especialidad:'Corte y estilo'}
 ];
 // Perfiles que no se muestran en la sección pública del equipo (por ejemplo, la administradora)
-const EQUIPO_OCULTO = [];
+const EQUIPO_OCULTO = ['lili'];
+function nombreNormalizado(nombre){
+  return String(nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+}
+function equipoOculto(nombre){
+  const clave = nombreNormalizado(nombre);
+  return EQUIPO_OCULTO.indexOf(clave) > -1;
+}
 
 // La base guarda el estado como "activo"/"activa" (minúscula) y los turnos pueden venir
 // con el día como número o como nombre. Normalizamos aquí para que el sitio funcione igual
@@ -2005,15 +2011,34 @@ function empleadoEstaActivo(empleado){
   return !estado || estado === 'activo' || estado === 'activa';
 }
 // Fotos de las estilistas (carpeta img/Trabajadoras-Perfil/). Quien no tenga foto aquí muestra un círculo con sus iniciales.
-// Para agregar la de Juliana: súbela a esa carpeta y añade la línea  'Juliana Garcia': 'img/Trabajadoras-Perfil/Juliana.png',
+// Se indexan por el nombre corto que guarda Supabase (empleados.nombre) y también por el
+// nombre completo del respaldo local, para que las dos fuentes muestren la misma foto.
 const FOTOS_EQUIPO = {
-  'Sara Molina':      'img/Trabajadoras-Perfil/Sara.png',
-  'Estefania Rendon': 'img/Trabajadoras-Perfil/Estefania.png',
-  'Laura Castillo':   'img/Trabajadoras-Perfil/Laura.png',
-  'Juliana Garcia':   'img/Trabajadoras-Perfil/Juliana.png'
+  'stefania':        'img/Trabajadoras-Perfil/Estefania.png',
+  'estefania rendon':'img/Trabajadoras-Perfil/Estefania.png',
+  'sara':            'img/Trabajadoras-Perfil/Sara.png',
+  'sara molina':     'img/Trabajadoras-Perfil/Sara.png',
+  'laura':           'img/Trabajadoras-Perfil/Laura.png',
+  'laura castillo':  'img/Trabajadoras-Perfil/Laura.png',
+  'juliana':         'img/Trabajadoras-Perfil/Juliana.png',
+  'juliana garcia':  'img/Trabajadoras-Perfil/Juliana.png',
+  'laura gomez':     'img/Rol/Admin.png',
+  'ana torres':      'img/Rol/manicurista.png',
+  'camila diaz':     'img/Rol/Especialista-Color.png',
+  'andrea morales':  'img/Trabajadoras-Perfil/Ejemplo.png',
+  // La administradora siempre usa el logo del spa
+  'lili':            'img/Rol/logo2.png'
 };
-// Fotos que ya traen su propio círculo dibujado: se acercan un poco para que el marco sea igual en las cuatro
-const FOTOS_CON_CIRCULO_INCLUIDO = ['Sara Molina','Estefania Rendon','Laura Castillo'];
+function fotoDeEmpleado(nombre){
+  return FOTOS_EQUIPO[nombreNormalizado(nombre)] || null;
+}
+// Fotos que ya traen su propio círculo dibujado: se acercan un poco para que el marco sea igual
+const FOTOS_CON_CIRCULO_INCLUIDO = [
+  'img/Trabajadoras-Perfil/Sara.png',
+  'img/Trabajadoras-Perfil/Laura.png',
+  'img/Trabajadoras-Perfil/Estefania.png',
+  'img/Trabajadoras-Perfil/Ejemplo.png'
+];
 const COLORES_EQUIPO = ['#C98B4B,#A8692F','#5E8068,#3F5F49','#8E6AAE,#6B4A8A','#B98B5E,#8F6A42'];
 function avatarIniciales(ini, color){
   return '<div class="team-avatar"><div class="team-initials" style="background:linear-gradient(135deg,'+color+')">'+escapeHtml(ini)+'</div></div>';
@@ -2028,9 +2053,9 @@ function renderEquipo(lista){
   grid.innerHTML = lista.map(function(e,i){
     const ini = e.nombre.split(/\s+/).slice(0,2).map(function(x){return x.charAt(0).toUpperCase();}).join('');
     const color = COLORES_EQUIPO[i%COLORES_EQUIPO.length];
-    const foto = FOTOS_EQUIPO[e.nombre];
+    const foto = fotoDeEmpleado(e.nombre);
     const visual = foto
-      ? '<div class="team-img team-img-circle"><span class="team-photo-ring'+(FOTOS_CON_CIRCULO_INCLUIDO.indexOf(e.nombre)>-1?' zoom':'')+'"><img src="'+escapeHtml(foto)+'" alt="'+escapeHtml(e.nombre)+'" data-ini="'+escapeHtml(ini)+'" data-color="'+color+'" onerror="fotoEquipoFallo(this)"></span></div>'
+      ? '<div class="team-img team-img-circle"><span class="team-photo-ring'+(FOTOS_CON_CIRCULO_INCLUIDO.indexOf(foto)>-1?' zoom':'')+'"><img src="'+escapeHtml(foto)+'" alt="'+escapeHtml(e.nombre)+'" data-ini="'+escapeHtml(ini)+'" data-color="'+color+'" onerror="fotoEquipoFallo(this)"></span></div>'
       : avatarIniciales(ini, color);
     const chips = String(e.especialidad||'').split(/\s*(?:&|,|\sy\s)\s*/i).filter(Boolean)
       .map(function(c){return '<span class="team-spec">'+escapeHtml(c.charAt(0).toUpperCase()+c.slice(1))+'</span>';}).join('');
@@ -2054,7 +2079,7 @@ async function cargarEquipo(){
     const { data: rows, error } = await supabaseClient.from('empleados').select('id, nombre, especialidad, estado, activo').order('nombre');
     if(error || !rows) return;
     await ensureHorariosCargados(); // turnos creados por la administradora
-    const activos = rows.filter(function(r){ return empleadoEstaActivo(r) && EQUIPO_OCULTO.indexOf(r.nombre)===-1; });
+    const activos = rows.filter(function(r){ return empleadoEstaActivo(r) && !equipoOculto(r.nombre); });
     if(activos.length) renderEquipo(activos);
   }catch(e){ console.error('Supabase (equipo):', e); }
 }
@@ -2388,12 +2413,6 @@ async function requireLoginToBook(){
   const { data: { session } } = await supabaseClient.auth.getSession();
   if(session) return true;
   showToast('Inicia sesión o crea tu cuenta para agendar una cita.');
-  currentRole = 'clienta';
-  document.querySelectorAll('.login-tab-btn').forEach(t => t.classList.remove('active'));
-  const clienteTab = document.querySelector('.login-tab-btn');
-  if(clienteTab) clienteTab.classList.add('active');
-  const hint = document.getElementById('login-role-hint');
-  if(hint){ hint.textContent = 'Acceso para Clientas'; hint.className = 'role-badge role-client mb-3'; }
   openBsModal('loginModal');
   return false;
 }
@@ -3703,7 +3722,7 @@ async function loadMisComprasFromSupabase(){
 }
 
 /* ---------------- perfil ---------------- */
-let clientProfile = { name:'', tel:'' };
+let clientProfile = { name:'', tel:'', foto:'' };
 async function saveClientProfile(){
   const tel = document.getElementById('cp-tel').value;
   const nombre = document.getElementById('cp-name').value.trim();
@@ -3724,6 +3743,141 @@ async function saveClientProfile(){
     clientProfile.tel = tel;
     showToast('Perfil actualizado correctamente');
   }catch(e){ console.error('Supabase (perfil):', e); showToast('No pudimos guardar tu perfil. Intenta de nuevo.'); }
+}
+
+/* ---------------- foto de perfil de la clienta (guardado real, nunca simulado) ----------------
+   1) Se intenta subir la imagen al bucket de Supabase Storage "fotos-perfil".
+   2) Si el bucket todavía no existe (falta el SQL), se guarda la imagen comprimida
+      en la columna clientes.foto.
+   3) Si ninguna vía funciona, se avisa con el error real y NO se muestra como guardada. */
+let FOTO_MAX_PX = 480;
+function inicialCliente(){
+  const nombre = ((typeof clientProfile !== 'undefined' && clientProfile.name) || '').trim()
+    || ((USERS.clienta && USERS.clienta.email) || '').split('@')[0] || '';
+  return (nombre.charAt(0) || 'L').toUpperCase();
+}
+function quitarFotoCliente(){
+  clientProfile.foto = '';
+  ['cl-avatar','cp-avatar'].forEach(function(id){
+    const el = document.getElementById(id);
+    if(el) el.textContent = inicialCliente();
+  });
+}
+function pintarFotoCliente(url){
+  ['cl-avatar','cp-avatar'].forEach(function(id){
+    const el = document.getElementById(id);
+    if(!el) return;
+    if(url){
+      el.innerHTML = '<img src="'+escapeHtml(url)+'" alt="Foto de perfil" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block" onerror="quitarFotoCliente()">';
+    } else {
+      el.textContent = inicialCliente();
+    }
+  });
+}
+function comprimirImagen(file){
+  return new Promise(function(resolve, reject){
+    if(!file || String(file.type).indexOf('image/') !== 0){ reject(new Error('El archivo debe ser una imagen (PNG o JPG).')); return; }
+    if(file.size > 12 * 1024 * 1024){ reject(new Error('La imagen pesa más de 12 MB. Elige una más pequeña.')); return; }
+    const lector = new FileReader();
+    lector.onerror = function(){ reject(new Error('No pudimos leer el archivo.')); };
+    lector.onload = function(){
+      const img = new Image();
+      img.onerror = function(){ reject(new Error('La imagen no se pudo procesar.')); };
+      img.onload = function(){
+        const escala = Math.min(1, FOTO_MAX_PX / Math.max(img.width, img.height));
+        const lienzo = document.createElement('canvas');
+        lienzo.width = Math.round(img.width * escala);
+        lienzo.height = Math.round(img.height * escala);
+        const ctx = lienzo.getContext('2d');
+        ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+        resolve(lienzo.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = lector.result;
+    };
+    lector.readAsDataURL(file);
+  });
+}
+function mostrarErrorFoto(msg){
+  const caja = document.getElementById('cp-photo-error');
+  if(!caja) return;
+  if(msg){ caja.textContent = msg; caja.classList.remove('d-none'); }
+  else { caja.textContent = ''; caja.classList.add('d-none'); }
+}
+async function subirFotoPerfil(input){
+  const file = input.files && input.files[0];
+  input.value = '';
+  if(!file) return;
+  mostrarErrorFoto('');
+  try{
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if(!session){ showToast('Inicia sesión para subir tu foto.'); return; }
+
+    showToast('Procesando tu foto…', 'info');
+    const dataUrl = await comprimirImagen(file);
+
+    // Ficha de la clienta (se crea si aún no existe)
+    const { data: existente } = await buscarClientePorCorreo(session.user.email);
+    let clienteId = existente ? existente.id : null;
+    if(!clienteId){
+      const { data: creado } = await crearClienteConCorreo(
+        clientProfile.name || session.user.user_metadata?.nombre || session.user.email,
+        session.user.email,
+        clientProfile.tel || null
+      );
+      clienteId = creado ? creado.id : null;
+    }
+    if(!clienteId){
+      showToast('No encontramos tu ficha de clienta. Guarda primero tu perfil e intenta de nuevo.');
+      return;
+    }
+
+    // 1) Storage (real) → 2) respaldo en la columna clientes.foto
+    let valorFoto = null;
+    let enStorage = false;
+    try{
+      const blob = await (await fetch(dataUrl)).blob();
+      const ruta = 'clientes/' + session.user.id + '.jpg';
+      const { error: errUp } = await supabaseClient.storage.from('fotos-perfil').upload(ruta, blob, { upsert: true, contentType: 'image/jpeg' });
+      if(!errUp){
+        const { data: pub } = supabaseClient.storage.from('fotos-perfil').getPublicUrl(ruta);
+        if(pub && pub.publicUrl){ valorFoto = pub.publicUrl; enStorage = true; }
+      }
+    }catch(e){ /* el bucket aún no existe: se usa el respaldo en la base */ }
+    if(!valorFoto) valorFoto = dataUrl;
+
+    const { error: errGuardar } = await supabaseClient.from('clientes').update({ foto: valorFoto }).eq('id', clienteId);
+    if(errGuardar){
+      console.error('Supabase (foto de perfil):', errGuardar);
+      if(enStorage){
+        // La foto sí quedó subida al almacenamiento; solo falta la columna en la base
+        clientProfile.foto = valorFoto;
+        pintarFotoCliente(valorFoto);
+        showToast('Foto subida al almacenamiento. Ejecuta supabase/actualizacion_fotos_perfil.sql para guardarla también en tu perfil.', 'info');
+      } else {
+        mostrarErrorFoto('No se pudo guardar tu foto. Ejecuta supabase/actualizacion_fotos_perfil.sql en Supabase SQL Editor y vuelve a intentarlo.');
+      }
+      return;
+    }
+
+    clientProfile.foto = valorFoto;
+    pintarFotoCliente(valorFoto);
+    showToast('Foto de perfil guardada correctamente');
+  }catch(e){
+    console.error('Supabase (subir foto):', e);
+    mostrarErrorFoto(e && e.message ? e.message : 'No pudimos subir tu foto. Intenta de nuevo.');
+  }
+}
+async function cargarFotoCliente(){
+  try{
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if(!session) return;
+    const { data: cli } = await buscarClientePorCorreo(session.user.email);
+    if(!cli) return;
+    const { data: fila, error } = await supabaseClient.from('clientes').select('foto').eq('id', cli.id).maybeSingle();
+    if(error){ pintarFotoCliente(clientProfile.foto || null); return; } // la columna aún no existe (falta el SQL)
+    clientProfile.foto = (fila && fila.foto) || '';
+    pintarFotoCliente(clientProfile.foto || null);
+  }catch(e){ console.error('Supabase (foto de perfil):', e); }
 }
 
 // Init cart
@@ -3761,7 +3915,6 @@ async function revisarLoginPendiente(){
       return;
     }
   }catch(e){ console.error('Supabase (sesión):', e); }
-  currentRole = 'clienta';
   openBsModal('loginModal');
   showToast('Inicia sesión o crea tu cuenta para continuar.', 'info');
 }
@@ -3781,6 +3934,7 @@ async function restaurarSesionCliente(){
 
     USERS.clienta.email = session.user.email;
     if(perfil.nombre) clientProfile.name = perfil.nombre;
+    cargarFotoCliente();
     document.getElementById('nav-login-btn').classList.add('d-none');
     document.getElementById('nav-account-btn').classList.remove('d-none');
     loadMisCitasFromSupabase();
