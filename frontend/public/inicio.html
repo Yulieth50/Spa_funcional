@@ -3303,7 +3303,10 @@ async function confirmarCita(){
         customerData: {
           email: bState.email || '',
           fullName: bState.nombre || '',
-          phoneNumber: bState.tel || ''
+          phoneNumberPrefix: '+57',
+          phoneNumber: (bState.tel || '').replace(/\D/g,''),
+          legalId: (bState.cedula || '').replace(/\D/g,''),
+          legalIdType: 'CC'
         }
       });
       checkout.open((resultado) => resolve(resultado?.transaction || null));
