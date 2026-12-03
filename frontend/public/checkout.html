@@ -382,7 +382,9 @@
 
     const guia = 'LILI-' + Date.now().toString().slice(-6);
     const montoTotal = total();
-    const referencia = enLinea ? generarReferencia() : null;
+    const referencia = enLinea ? generarReferencia() : ('TIENDA-' + Date.now().toString().slice(-8));
+    const comprobante = 'COMP-' + Date.now().toString().slice(-8);
+    const expiraPago = enLinea ? new Date(Date.now() + 20 * 60 * 1000).toISOString() : null;
     let firma = null;
     let ventaId = null;
     try{
@@ -396,12 +398,27 @@
         let clienteId = await buscarCliente(correo, d.celular);
         if(!clienteId) clienteId = await crearCliente(d.nombre, correo, d.celular);
         const base = {
-          cliente_id: clienteId, empleado_id: null, metodo_pago: d.metodo_pago, total: montoTotal,
-          estado_pago: enLinea ? 'Pendiente' : 'Pago en tienda'
+          cliente_id: clienteId || null,
+          empleado_id: null,
+          metodo_pago: d.metodo_pago || 'No definido',
+          total: montoTotal || 0,
+          estado: enLinea ? 'Pendiente' : 'Confirmada',
+          estado_pago: enLinea ? 'Pendiente' : 'Pago en tienda',
+          cliente_nombre: d.nombre || 'Cliente',
+          cliente_telefono: d.celular || '',
+          cliente_email: correo || '',
+          direccion: d.direccion || 'Recoger en spa',
+          ciudad: d.ciudad || 'Medellin',
+          cedula: d.cedula || '',
+          estado_envio: 'Preparacion',
+          numero_guia: guia || ('LILI-' + Date.now().toString().slice(-6)),
+          referencia_pago: referencia || ('REF-' + Date.now().toString().slice(-8)),
+          wompi_id: '',
+          comprobante_numero: comprobante
         };
-        if(enLinea) base.referencia_pago = referencia;
+        if(enLinea) base.expira_pago_en = expiraPago;
         let r = await supabaseClient.from('ventas')
-          .insert({ ...base, cedula: d.cedula, direccion: d.direccion, ciudad: d.ciudad, estado_envio: 'Empaquetado', numero_guia: guia })
+          .insert(base)
           .select('id').single();
         if(r.error){
           if(enLinea){
@@ -421,14 +438,34 @@
         const detalle = [];
         carrito.forEach(p => {
           const match = productoDeLaBD(p.nombre, productos || []);
-          if(match) detalle.push({ venta_id: ventaId, producto_id: match.id, cantidad: p.cantidad, precio_unitario: p.precio });
+          if(match) {
+            const cantidad = Math.max(1, parseInt(p.cantidad,10) || 1);
+            const precioUnit = Math.max(0, Number(p.precio) || Number(match.precio) || 0);
+            const nombreProd = String(p.nombre || match.nombre || 'Producto').trim() || 'Producto';
+            detalle.push({
+              venta_id: ventaId,
+              producto_id: match.id,
+              servicio_id: null,
+              cantidad,
+              precio_unitario: precioUnit,
+              nombre: nombreProd,
+              producto_nombre: nombreProd,
+              servicio_nombre: ''
+            });
+          }
         });
         if(!detalle.length) return;
         const { error: e2 } = await supabaseClient.from('ventas_detalle').insert(detalle);
-        if(e2) console.error('Error guardando el detalle de la compra:', e2);
+        if(e2) throw e2;
         for(const it of detalle){
-          const { error: e3 } = await supabaseClient.rpc('descontar_stock', { p_producto_id: it.producto_id, p_cantidad: it.cantidad });
-          if(e3) console.error('Error descontando stock:', e3);
+          const { data: ds, error: e3 } = await supabaseClient.rpc('descontar_stock', { p_producto_id: it.producto_id, p_cantidad: it.cantidad });
+          if(e3) { console.error('Error descontando stock:', e3); throw e3; }
+          if(ds && ds.ok === false){
+            const motivo = ds.motivo === 'stock_insuficiente'
+              ? `Stock insuficiente para ${it.producto_nombre || 'el producto'}. Disponibles: ${ds.stock ?? 0}.`
+              : 'No se pudo descontar el stock.';
+            throw new Error(motivo);
+          }
         }
       });
 
@@ -436,7 +473,7 @@
 
       let pagoUrl = null;
       if(enLinea){
-        pagoUrl = urlCheckoutWompi(firma);
+        pagoUrl = urlCheckoutWompi(firma, d);
         try{
           localStorage.setItem('liliPagoPendiente', JSON.stringify({
             referencia, ventaId, guia, total: montoTotal, creado: Date.now()
@@ -450,7 +487,7 @@
         ? 'Tu pedido quedó reservado. Ahora completa el pago seguro con Wompi.'
         : 'Tu pedido quedó registrado.';
       await espera(650);
-      mostrarExito({ guia, total: montoTotal, datos: d, articulos: carrito.slice(), enLinea, pagoUrl, referencia });
+      mostrarExito({ guia, total: montoTotal, datos: d, articulos: carrito.slice(), enLinea, pagoUrl, referencia, comprobante, expiraPago });
       carrito = [];
       guardarCarrito(pendientes.map(p => ({ ...p, seleccionado: true })));
       if(enLinea && pagoUrl){
@@ -471,42 +508,44 @@
   /* ---------- pedido confirmado ---------- */
   function mostrarExito(p){
     const d = p.datos, enLinea = p.enLinea;
-    const primerNombre = d.nombre.split(/\s+/)[0];
+    const primerNombre = (d.nombre||'Cliente').split(/\s+/)[0];
     const waDuda = enlaceWhatsApp(`Hola, tengo una pregunta sobre mi pedido ${p.guia}${p.referencia ? ' (referencia ' + p.referencia + ')' : ''}.`);
+    const expiraTxt = p.expiraPago ? new Date(p.expiraPago).toLocaleString('es-CO', { dateStyle:'medium', timeStyle:'short' }) : '';
     const pago = enLinea
-      ? `<p>Método elegido: <b>${esc(d.metodo_pago)}</b></p>
+      ? `<p>Metodo elegido: <b>${esc(d.metodo_pago)}</b></p>
          <p class="pago-monto">${pesos(p.total)}</p>
-         <a class="btn-pedido" href="${esc(p.pagoUrl)}">Pagar ahora con Wompi ›</a>
-         <p class="mini">Te llevamos a la pasarela segura de Wompi. El pedido queda en verificación y se confirma automáticamente cuando Wompi reporta el pago aprobado. No necesitas enviar comprobantes.</p>
-         <p class="mini">Referencia de pago: <b>${esc(p.referencia || '')}</b></p>`
-      : `<p>Método elegido: <b>Efectivo en tienda</b></p>
+         <p><b>Plazo para pagar:</b> 20 minutos (hasta ${esc(expiraTxt)}). Si no se paga a tiempo, el pedido se cancela automaticamente.</p>
+         <p><b>Referencia:</b> ${esc(p.referencia || '')}</p>
+         <p><b>Comprobante:</b> ${esc(p.comprobante || 'Se genera al aprobarse el pago')}</p>
+         <a class="btn-pedido" href="${esc(p.pagoUrl)}">Pagar ahora con Wompi</a>
+         <p class="mini">El pago se confirma automaticamente cuando Wompi lo aprueba. El comprobante quedara disponible para ti y para la administradora.</p>`
+      : `<p>Metodo elegido: <b>Efectivo en tienda</b></p>
          <p class="pago-monto">${pesos(p.total)}</p>
-         <p class="mini">Pagas en efectivo cuando recojas tu pedido en el spa. Ten a la mano tu número de pedido <b>${esc(p.guia)}</b>.</p>`;
+         <p><b>Comprobante:</b> ${esc(p.comprobante || '')}</p>
+         <p class="mini">Pagas en efectivo cuando recojas tu pedido en el spa. Ten a la mano tu numero de pedido <b>${esc(p.guia)}</b>.</p>`;
 
     $('vista-exito').innerHTML = `
       <div class="exito-cab">
-        <div class="exito-check">✓</div>
-        <h1>${enLinea ? '¡Pedido reservado!' : '¡Pedido realizado!'}</h1>
-        <p>Gracias, ${esc(primerNombre)}. ${enLinea ? 'Solo falta completar el pago seguro con Wompi.' : 'Te esperamos en el spa.'}</p>
+        <div class="exito-check">OK</div>
+        <h1>${enLinea ? 'Pedido reservado' : 'Pedido realizado'}</h1>
+        <p>Gracias, ${esc(primerNombre)}. ${enLinea ? 'Completa el pago dentro de 20 minutos para confirmar tu pedido.' : 'Te esperamos en el spa.'}</p>
         <span class="guia">Pedido ${esc(p.guia)}</span>
       </div>
       <div class="exito-grid">
         <div class="card">
           <h3>Estado del pedido</h3>
           <ol class="linea">
-            <li class="on"><b>Empaquetado</b><span>Estamos preparando tus productos</span></li>
-            ${enLinea
-              ? `<li><b>En verificación</b><span>Se confirma cuando Wompi reporta el pago</span></li>
-                 <li><b>En camino</b><span>${esc(d.direccion)}, ${esc(d.ciudad)}</span></li>`
-              : `<li><b>Listo para recoger</b><span>Te esperamos en el spa</span></li>`}
-            <li><b>Entregado</b></li>
+            <li class="on"><b>Preparacion</b><span>Estamos preparando tus productos</span></li>
+            <li><b>Enviado</b><span>${enLinea ? 'Se envia cuando el pago este aprobado' : 'Listo para recoger / enviar'}</span></li>
+            <li><b>Entregado</b><span>Pedido completado</span></li>
           </ol>
-          <p class="mini">Si tienes dudas sobre tu pedido, <a href="${waDuda}" target="_blank" rel="noopener">escríbenos por WhatsApp</a> con tu número de pedido.</p>
+          <p class="mini"><b>Guia:</b> ${esc(p.guia)}</p>
+          <p class="mini">Si tienes dudas, <a href="${waDuda}" target="_blank" rel="noopener">escribenos por WhatsApp</a> con tu numero de pedido.</p>
         </div>
-        <div class="card"><h3>Pago</h3>${pago}</div>
+        <div class="card"><h3>Pago y comprobante</h3>${pago}</div>
         <div class="card dos">
-          <h3>Resumen <small>(${p.articulos.reduce((a, x) => a + x.cantidad, 0)} artículos)</small></h3>
-          ${p.articulos.map(x => `<div class="art"><img src="${esc(x.imagen)}" alt="" onerror="this.style.visibility='hidden'"><div class="art-info"><div class="art-nombre">${esc(x.nombre)}</div><div class="art-cant">Cantidad: ${x.cantidad}</div></div><div class="art-precio">${pesos(x.precio * x.cantidad)}</div></div>`).join('')}
+          <h3>Resumen <small>(${p.articulos.reduce((a, x) => a + x.cantidad, 0)} articulos)</small></h3>
+          ${p.articulos.map(x => `<div class="art"><img src="${esc(x.imagen)}" alt="" onerror="this.style.visibility='hidden'"><div class="art-info"><div class="art-nombre">${esc(x.nombre)}</div><div class="art-cant">Cantidad: ${x.cantidad} · ${pesos(x.precio)} c/u</div></div><div class="art-precio">${pesos(x.precio * x.cantidad)}</div></div>`).join('')}
           <div class="resumen-fila resumen-total"><span>Total</span><span>${pesos(p.total)}</span></div>
         </div>
       </div>
@@ -516,7 +555,7 @@
       </div>`;
     cerrarProceso();
     $('col-izq').hidden = true; $('col-der').hidden = true;
-    $('paso-pago').className = 'paso hecho'; $('paso-pago').firstElementChild.textContent = '✓';
+    $('paso-pago').className = 'paso hecho'; $('paso-pago').firstElementChild.textContent = 'OK';
     $('paso-listo').className = 'paso activo';
     $('vista-exito').hidden = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -867,7 +867,7 @@ async function loadProductosFromSupabase(){
   }catch(e){ console.error('Supabase (productos):', e); }
 }
 async function syncProductoToSupabase(values, isUpdate){
-  const payload = { nombre: values.name, categoria: values.category || null, stock: parseInt(values.stock,10)||0, stock_minimo: parseInt(values.stockMin,10)||10, precio: parsePrecio(values.price) };
+  const stockVal = Math.max(0, Math.min(58, parseInt(values.stock,10)||0)); const stockMinVal = Math.max(0, Math.min(58, parseInt(values.stockMin,10)||10)); const payload = { nombre: values.name, categoria: values.category || null, stock: stockVal, stock_minimo: stockMinVal, precio: parsePrecio(values.price) };
   try{
     if(isUpdate && values.dbId){
       const { error } = await supabaseClient.from('productos').update(payload).eq('id', values.dbId);
@@ -1104,13 +1104,13 @@ function renderAuditoria(){
       </div>
       ${data.auditoria.length === 0
         ? `<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-shield-check"></i></div>Aún no hay cambios registrados.</div>`
-        : `<div class="table-responsive"><table class="table tbl mb-0"><thead><tr><th>Fecha</th><th>Tabla</th><th>Acción</th><th>Hecho por</th><th>Rol</th><th></th></tr></thead><tbody>
+        : `<div class="table-responsive"><table class="table tbl mb-0"><thead><tr><th>Fecha</th><th>Tabla</th><th>Acción</th><th>Hecho por</th><th>Detalle</th><th></th></tr></thead><tbody>
             ${data.auditoria.map(r => `<tr>
-              <td style="white-space:nowrap">${new Date(r.creado_en).toLocaleString('es-CO', {dateStyle:'short', timeStyle:'short'})}</td>
+              <td style="white-space:nowrap">${new Date(r.creado_en || r.fecha).toLocaleString('es-CO', {dateStyle:'short', timeStyle:'short'})}</td>
               <td>${escapeHtml(AUDITORIA_NOMBRES_TABLA[r.tabla] || r.tabla)}</td>
               <td>${accionBadge(r.accion)}</td>
-              <td>${escapeHtml(r.usuario_nombre || '—')}</td>
-              <td>${escapeHtml(r.usuario_rol || '—')}</td>
+              <td>${escapeHtml(r.usuario || r.usuario_nombre || 'Sistema')}</td>
+              <td style="max-width:320px;white-space:normal;font-size:12px">${escapeHtml(r.detalle || '—')}</td>
               <td><button class="btn btn-outline-brand btn-sm" onclick="verDetalleAuditoria(${r.id})">Ver</button></td>
             </tr>`).join('')}
           </tbody></table></div>`}
@@ -1132,8 +1132,7 @@ function verDetalleAuditoria(id){
   if(!r) return;
   const antes = r.datos_antes || {};
   const despues = r.datos_despues || {};
-  const claves = [...new Set([...Object.keys(antes), ...Object.keys(despues)])]
-    .filter(k => k !== 'id').sort();
+  const claves = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter(k => k !== 'id').sort();
   const filas = claves.map(k => {
     const va = antes[k], vd = despues[k];
     const cambio = JSON.stringify(va) !== JSON.stringify(vd);
@@ -1144,10 +1143,13 @@ function verDetalleAuditoria(id){
     </tr>`;
   }).join('');
   document.getElementById('auditDetalleTitle').textContent =
-    `${AUDITORIA_NOMBRES_TABLA[r.tabla]||r.tabla} · ${r.accion} · ${new Date(r.creado_en).toLocaleString('es-CO')}`;
+    `${AUDITORIA_NOMBRES_TABLA[r.tabla]||r.tabla} - ${r.accion} - ${new Date(r.creado_en || r.fecha).toLocaleString('es-CO')}`;
+  const detalle = r.detalle ? `<div style="font-size:12px;background:var(--cream);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;white-space:pre-wrap;word-break:break-word">${escapeHtml(r.detalle)}</div>` : '';
+  const tablaDiff = claves.length ? `<table class="table tbl mb-0"><thead><tr><th>Campo</th><th>Antes</th><th>Despues</th></tr></thead><tbody>${filas}</tbody></table>` : '<div style="font-size:12px;color:var(--text-soft)">No hay detalle antes/despues estructurado para este movimiento.</div>';
   document.getElementById('auditDetalleBody').innerHTML = `
-    <p style="font-size:12.5px;color:var(--text-soft)">Hecho por <b>${escapeHtml(r.usuario_nombre||'—')}</b> (${escapeHtml(r.usuario_rol||'—')})</p>
-    <table class="table tbl mb-0"><thead><tr><th>Campo</th><th>Antes</th><th>Después</th></tr></thead><tbody>${filas}</tbody></table>`;
+    <p style="font-size:12.5px;color:var(--text-soft)">Hecho por <b>${escapeHtml(r.usuario || r.usuario_nombre || 'Sistema')}</b></p>
+    ${detalle}
+    ${tablaDiff}`;
   new bootstrap.Modal(document.getElementById('auditDetalleModal')).show();
 }
 
@@ -1289,7 +1291,7 @@ function guardarTurnoDesdeForm(dia){
 async function loadVentasFromSupabase(){
   try{
 const { data: ventasRows, error: e1 } = await supabaseClient
-  .from('ventas').select('*').order('fecha', { ascending:false });
+  .from('ventas').select('*,comprobante_numero,expira_pago_en,pago_confirmado_en').order('fecha', { ascending:false });
 if(e1){ console.error('Error cargando ventas desde Supabase:', e1); return; }
 if(!ventasRows) return;
 
@@ -1312,31 +1314,41 @@ const fechaByVenta = {};
 ventasRows.forEach(v => { fechaByVenta[v.id] = v.fecha; });
 data.ventaLineas = [];
 (detalleRows||[]).forEach(d => {
-  const nombre = d.servicio_nombre || d.producto_nombre || d.nombre || serMap[d.servicio_id] || proMap[d.producto_id] || d.servicios?.nombre || d.productos?.nombre || null;
+  const candidatos = [d.producto_nombre, d.servicio_nombre, d.nombre, serMap[d.servicio_id], proMap[d.producto_id], d.servicios?.nombre, d.productos?.nombre]
+    .map(v => String(v||'').trim()).filter(v => v && v.toLowerCase() !== 'item');
+  const nombre = candidatos[0] || (d.producto_id ? 'Producto #'+d.producto_id : d.servicio_id ? 'Servicio #'+d.servicio_id : '');
   if(!nombre) return;
-  const label = d.cantidad > 1 ? `${nombre} x${d.cantidad}` : nombre;
+  const cantidad = Math.max(1, parseInt(d.cantidad,10) || 1);
+  const precio = Number(d.precio_unitario) || 0;
+  const label = `${nombre} (ref. ${d.producto_id ? 'PROD-'+d.producto_id : d.servicio_id ? 'SERV-'+d.servicio_id : 'N/A'}) x${cantidad} - ${formatPrecio(precio)}`;
   if(!itemsByVenta[d.venta_id]) itemsByVenta[d.venta_id] = [];
   itemsByVenta[d.venta_id].push(label);
   data.ventaLineas.push({
     ventaId: d.venta_id,
     tipo: d.servicio_id || d.servicios ? 'servicio' : 'producto',
     nombre,
-    cantidad: d.cantidad || 1,
-    subtotal: (d.cantidad||1) * (d.precio_unitario||0),
-    fecha: fechaByVenta[d.venta_id] || null
+    cantidad,
+    precioUnitario: precio,
+    subtotal: cantidad * precio,
+    fecha: fechaByVenta[d.venta_id] || null,
+    productoId: d.producto_id || null,
+    servicioId: d.servicio_id || null,
+    referencia: d.producto_id ? 'PROD-'+d.producto_id : d.servicio_id ? 'SERV-'+d.servicio_id : 'N/A'
   });
 });
 
     data.ventas = ventasRows.map(v => ({
       dbId: v.id,
       id: '#' + String(v.id).slice(0,8).toUpperCase(),
-     client: v.cliente_nombre || v.cliente || cliMap[v.cliente_id] || '-',
+     client: ((v.cliente_nombre && v.cliente_nombre !== 'Cliente') ? v.cliente_nombre : (cliMap[v.cliente_id] || v.cliente_nombre || v.cliente || 'Cliente sin nombre')),
       items: (itemsByVenta[v.id]||[]).join(', ') || '—',
      staff: v.empleado_nombre || v.empleada || empMap[v.empleado_id] || 'Sin asignar',
+      empleadoId: v.empleado_id || null,
       method: v.metodo_pago || '',
       paymentStatus: v.estado_pago || 'No registrado',
       reference: v.referencia_pago || '',
-      shippingStatus: v.estado_envio || '',
+      comprobante: v.comprobante_numero || '',
+      shippingStatus: v.estado_envio || 'Preparacion',
       tracking: v.numero_guia || '',
       date: (v.fecha || v.creado_en || '').slice(0,10),
 total: formatPrecio(v.total)
@@ -1545,7 +1557,7 @@ const listSections = {
   citas: {
     title:'Citas', subtitle:'Gestiona todas las citas agendadas', addLabel:'Nueva cita',
     columns:[{key:'fecha',label:'Fecha'},{key:'time',label:'Hora'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'staff',label:'Empleada'},{key:'status',label:'Estado',badge:true,cycle:true},{key:'pago',label:'Pago', render: c => c.pago==='No requerido' ? '<span style="color:var(--text-soft);font-size:12px">—</span>' : `${badge(c.pago)}${c.pagoMonto?` <span style="font-size:11px;color:var(--text-soft)">${c.pagoMonto}</span>`:''}`}],
-    formFields:[{key:'dateISO',label:'Fecha',type:'date'},{key:'time',label:'Hora (ej: 11:00 AM)'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'staff',label:'Empleada'},{key:'status',label:'Estado',type:'select',options:['Confirmada','En proceso','Pendiente','Completada','Cancelada']}],
+    formFields:[{key:'dateISO',label:'Fecha',type:'date'},{key:'time',label:'Hora (ej: 11:00 AM)'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'staff',label:'Empleada'},{key:'status',label:'Estado',type:'select',options:['Confirmada','En proceso','Pendiente','Completada','No asistió','Cancelada']}],
     searchKeys:['client','service','staff'], filterKey:'status', filterLabel:'Estado'
   },
   clientes: {
@@ -1566,14 +1578,14 @@ const listSections = {
       {key:'stock',label:'Stock', render: p => `${escapeHtml(p.stock)} <span style="color:var(--text-soft);font-size:11px">/ mín. ${escapeHtml(p.stockMin||'10')}</span>`},
       {key:'stockStatus',label:'Alerta', badge:true},
       {key:'price',label:'Precio',strong:true}],
-    formFields:[{key:'name',label:'Producto'},{key:'category',label:'Categoría'},{key:'stock',label:'Stock'},{key:'stockMin',label:'Stock mínimo (alerta)'},{key:'price',label:'Precio'}],
+    formFields:[{key:'name',label:'Producto'},{key:'category',label:'Categoría'},{key:'stock',label:'Stock',type:'number',min:0,max:58},{key:'stockMin',label:'Stock mínimo (alerta)',type:'number',min:0,max:58},{key:'price',label:'Precio'}],
     searchKeys:['name','category'], filterKey:'category', filterLabel:'Categoría', filterKey2:'stockStatus', filterLabel2:'Alerta'
   },
   ventas: {
     title:'Ventas', subtitle:'Historial de transacciones', addLabel:'Nueva venta',
-    columns:[{key:'id',label:'ID'},{key:'client',label:'Cliente'},{key:'items',label:'Servicio/Producto'},{key:'staff',label:'Estilista'},{key:'method',label:'Método'},{key:'paymentStatus',label:'Pago',badge:true},{key:'date',label:'Fecha'},{key:'total',label:'Total',strong:true}],
-    formFields:[{key:'id',label:'ID'},{key:'client',label:'Cliente'},{key:'items',label:'Servicio/Producto'},{key:'staff',label:'Estilista'},{key:'method',label:'Método'},{key:'paymentStatus',label:'Estado del pago'},{key:'date',label:'Fecha'},{key:'total',label:'Total'}],
-    searchKeys:['client','items','id','reference'], filterKey:'method', filterLabel:'Método de pago'
+    columns:[{key:'id',label:'ID'},{key:'client',label:'Cliente'},{key:'items',label:'Servicio/Producto'},{key:'staff',label:'Estilista'},{key:'method',label:'Metodo'},{key:'paymentStatus',label:'Pago',badge:true},{key:'shippingStatus',label:'Estado pedido',badge:true,cycle:true},{key:'tracking',label:'Guia'},{key:'reference',label:'Referencia/Comprobante',render:v=>`${escapeHtml(v.reference||'—')}<br><small style='color:var(--text-soft)'>${escapeHtml(v.comprobante||'')}</small>`},{key:'date',label:'Fecha'},{key:'total',label:'Total',strong:true}],
+    formFields:[{key:'id',label:'ID'},{key:'client',label:'Cliente'},{key:'items',label:'Servicio/Producto'},{key:'staff',label:'Estilista'},{key:'method',label:'Metodo'},{key:'paymentStatus',label:'Estado del pago'},{key:'shippingStatus',label:'Estado pedido',type:'select',options:['Preparacion','Enviado','Entregado']},{key:'tracking',label:'Guia'},{key:'reference',label:'Referencia pago'},{key:'comprobante',label:'Comprobante'},{key:'date',label:'Fecha'},{key:'total',label:'Total'}],
+    searchKeys:['client','items','id','reference','comprobante','tracking'], filterKey:'method', filterLabel:'Metodo de pago'
   }
 };
 
@@ -1744,6 +1756,95 @@ let citasView = 'table';
 const KANBAN_STATUSES = ['Pendiente','Confirmada','En proceso','Completada','Cancelada'];
 function setCitasView(v){ citasView = v; renderPage('citas'); }
 
+
+function asignarEstilistaVenta(ventaDbId, empleadoId){
+  const emp = data.empleadas.find(e => String(e.dbId) === String(empleadoId));
+  const venta = data.ventas.find(v => String(v.dbId) === String(ventaDbId));
+  if(venta){ venta.staff = emp ? emp.name : 'Sin asignar'; venta.empleadoId = empleadoId || null; }
+  if(!ventaDbId) return;
+  supabaseClient.from('ventas').update({ empleado_id: empleadoId || null }).eq('id', ventaDbId)
+    .then(({error})=>{ if(error){ console.error('Error asignando estilista:', error); showToast('No se pudo asignar la estilista.'); } else { showToast('Estilista asignada.'); renderPage('ventas'); } });
+}
+function cambiarEstadoEnvioVenta(ventaDbId, estado){
+  const venta = data.ventas.find(v => String(v.dbId) === String(ventaDbId));
+  if(venta) venta.shippingStatus = estado;
+  supabaseClient.from('ventas').update({ estado_envio: estado }).eq('id', ventaDbId)
+    .then(({error})=>{ if(error){ console.error('Error actualizando envio:', error); showToast('No se pudo actualizar el estado del pedido.'); } else { showToast('Estado del pedido actualizado.'); renderPage('ventas'); } });
+}
+function renderVentasCards(filtered, rows){
+  if(!filtered.length) return `<div class="card-soft p-3"><div class="empty-state"><div class="empty-state-icon"><i class="bi bi-inbox"></i></div>Todavia no hay ventas</div></div>`;
+  return `<div class="d-flex flex-column gap-3">${filtered.map(r => {
+    const i = rows.indexOf(r);
+    const lineas = (data.ventaLineas||[]).filter(l => String(l.ventaId) === String(r.dbId));
+    const staffOpts = ['<option value="">Sin asignar</option>']
+      .concat((data.empleadas||[]).map(e => `<option value="${e.dbId}" ${String(r.empleadoId||'')===String(e.dbId)?'selected':''}>${escapeHtml(e.name)}</option>`))
+      .join('');
+    const productosHtml = lineas.length ? `
+      <div style="overflow:auto;border:1px solid var(--border);border-radius:10px">
+        <table class="table mb-0" style="font-size:12px;margin:0">
+          <thead>
+            <tr style="background:var(--cream)">
+              <th style="padding:10px 12px;font-weight:600;color:var(--plum);white-space:nowrap">Referencia</th>
+              <th style="padding:10px 12px;font-weight:600;color:var(--plum)">Producto / Servicio</th>
+              <th style="padding:10px 12px;font-weight:600;color:var(--plum);white-space:nowrap">Cantidad</th>
+              <th style="padding:10px 12px;font-weight:600;color:var(--plum);white-space:nowrap">Precio unitario</th>
+              <th style="padding:10px 12px;font-weight:600;color:var(--plum);white-space:nowrap">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${lineas.map(l => `<tr>
+              <td style="padding:10px 12px;vertical-align:middle"><span style="display:inline-block;font-family:monospace;font-size:11px;background:var(--rose-pale);color:var(--plum);padding:3px 8px;border-radius:6px;white-space:nowrap">${escapeHtml(l.referencia||'N/A')}</span></td>
+              <td style="padding:10px 12px;vertical-align:middle;font-weight:500">${escapeHtml(l.nombre||'Producto')}</td>
+              <td style="padding:10px 12px;vertical-align:middle">${l.cantidad||1}</td>
+              <td style="padding:10px 12px;vertical-align:middle">${formatPrecio(l.precioUnitario||0)}</td>
+              <td style="padding:10px 12px;vertical-align:middle;font-weight:600;color:var(--plum)">${formatPrecio(l.subtotal||((l.cantidad||1)*(l.precioUnitario||0)))}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`
+    : `<div style="font-size:12px;color:var(--text-soft);padding:12px;border:1px dashed var(--border-mid);border-radius:10px;background:var(--cream)">Sin detalle de productos registrados para esta venta.</div>`;
+
+    const infoItem = (label, value) => `<div style="min-width:0"><div style="font-size:11px;color:var(--text-soft);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">${label}</div><div style="font-size:13px;color:var(--text);word-break:break-word">${value}</div></div>`;
+
+    return `<div class="card-soft" style="padding:0;overflow:hidden;border:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px;background:linear-gradient(180deg,#fff,var(--cream));border-bottom:1px solid var(--border);flex-wrap:wrap">
+        <div style="min-width:0">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="font-size:12px;font-family:monospace;background:var(--rose-pale);color:var(--plum);padding:4px 10px;border-radius:999px;font-weight:600">ID ${escapeHtml(r.id||'—')}</span>
+            <span style="font-size:12px;color:var(--text-soft)">${escapeHtml(r.date||'—')}</span>
+          </div>
+          <div style="font-size:16px;font-weight:600;color:var(--text);margin-top:6px">${escapeHtml(r.client||'Cliente')}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="text-align:right;margin-right:4px">
+            <div style="font-size:11px;color:var(--text-soft);text-transform:uppercase;letter-spacing:.04em">Total</div>
+            <div style="font-size:20px;font-weight:700;color:var(--plum);line-height:1.1">${escapeHtml(r.total||'$0')}</div>
+          </div>
+          <button class="btn btn-sm" style="border:1px solid var(--border);background:#fff" onclick="openCrud('ventas','edit',${i})" title="Editar venta"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm" style="border:1px solid #f1c4c4;color:#c62828;background:#fff" onclick="openDelete('ventas',${i})" title="Eliminar venta"><i class="bi bi-trash"></i></button>
+        </div>
+      </div>
+
+      <div style="padding:16px 18px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px 18px;margin-bottom:16px">
+          ${infoItem('Cliente', `<span style="font-weight:500">${escapeHtml(r.client||'—')}</span>`)}
+          ${infoItem('Estilista asignada', `<select class="filter-select w-100" style="font-size:12px;padding:6px 8px;max-width:220px" onchange="asignarEstilistaVenta(${r.dbId}, this.value)">${staffOpts}</select>`)}
+          ${infoItem('Metodo de pago', escapeHtml(r.method||'—'))}
+          ${infoItem('Estado del pago', badge(r.paymentStatus||'Pendiente'))}
+          ${infoItem('Estado del pedido', `<select class="filter-select" style="font-size:12px;padding:6px 8px" onchange="cambiarEstadoEnvioVenta(${r.dbId}, this.value)">${['Preparacion','Enviado','Entregado'].map(s=>`<option value="${s}" ${r.shippingStatus===s?'selected':''}>${s}</option>`).join('')}</select>`)}
+          ${infoItem('Guia', `<span style="font-family:monospace;font-size:12px">${escapeHtml(r.tracking||'—')}</span>`)}
+          ${infoItem('Comprobante', `<span style="font-family:monospace;font-size:12px">${escapeHtml(r.comprobante||'—')}</span>`)}
+          ${infoItem('Fecha', escapeHtml(r.date||'—'))}
+        </div>
+
+        <div>
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-soft);margin-bottom:8px;font-weight:600">Detalle de productos / servicios</div>
+          ${productosHtml}
+        </div>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
 function renderListPage(key){
   const cfg = listSections[key];
   const rows = data[key];
@@ -1777,7 +1878,7 @@ function renderListPage(key){
       <button class="bulk-cancel-btn" onclick="clearSelection()">Cancelar selección</button>
     </div>` : '';
 
-  const bodyHtml = isKanban ? renderKanbanBoard(filtered, rows, key) : `<div class="card-soft p-3">
+  const bodyHtml = key === 'ventas' ? renderVentasCards(filtered, rows) : (isKanban ? renderKanbanBoard(filtered, rows, key) : `<div class="card-soft p-3">
     ${bulkBar}
     ${filtered.length === 0
       ? `<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-${(state.search || state.filter) ? 'search' : 'inbox'}"></i></div>${(state.search || state.filter) ? 'Sin resultados para los filtros aplicados' : 'Todavía no hay registros'}</div>`
@@ -1811,7 +1912,7 @@ function renderListPage(key){
             </td></tr>`;
           }).join('')}
         </tbody></table>`}
-  </div>`;
+  </div>`);
 
   const filterHtml = (!isKanban && cfg.filterKey) ? (() => {
     const opts = [...new Set(rows.map(r => r[cfg.filterKey]).filter(Boolean))];
@@ -1962,7 +2063,7 @@ function onKanbanDrop(e, key, status){
 async function cambiarEstadoCita(i, estado){
   const row = data.citas[i];
   if(!row || row.status === estado) return;
-  if(estado === 'Cancelada' && !confirm(`¿Cancelar la cita de ${row.client}?`)) return;
+  if(estado === 'Cancelada' && !(await confirmAction(`¿Cancelar la cita de ${row.client}?`, 'Si, cancelar', 'Volver'))) return;
   const anterior = row.status;
   row.status = estado;
   renderPage(state.active);
@@ -2004,6 +2105,15 @@ function cycleStatus(key, i){
     supabaseClient.from('citas').update({ estado: row[col.key] }).eq('id', row.dbId)
       .then(({error}) => { if(error) console.error('Error actualizando estado en Supabase:', error); });
   }
+  if(key === 'clientes' && row.dbId){
+    const estadoDb = row[col.key] === 'Activa' ? 'activo' : (row[col.key] === 'Inactiva' ? 'inactivo' : String(row[col.key]||'activo').toLowerCase());
+    supabaseClient.from('clientes').update({ estado: estadoDb }).eq('id', row.dbId)
+      .then(({error}) => { if(error) console.error('Error actualizando estado de clienta:', error); else showToast(estadoDb==='activo' ? 'Clienta reactivada. Ya puede agendar citas.' : 'Clienta marcada como inactiva.'); });
+  }
+  if(key === 'ventas' && row.dbId && col.key === 'shippingStatus'){
+    supabaseClient.from('ventas').update({ estado_envio: row[col.key] }).eq('id', row.dbId)
+      .then(({error}) => { if(error) console.error('Error actualizando envio:', error); });
+  }
 }
 
 const STAFF_PALETTE = [
@@ -2020,7 +2130,7 @@ function staffColor(name){
   return STAFF_PALETTE[Math.abs(hash) % STAFF_PALETTE.length];
 }
 function badge(status){
-  const map = {'Confirmada':'confirmada','En proceso':'enproceso','Pendiente':'pendiente','Completada':'completada','Cancelada':'cancelada','Activa':'activa','Descanso':'descanso','Vigente':'activa','Vencida':'vencida','Sin promoción':'descanso','Normal':'activa','Bajo':'pendiente','Agotado':'vencida','Aprobado':'activa','Rechazado':'vencida','No requerido':'descanso'};
+  const map = {'Confirmada':'confirmada','En proceso':'enproceso','Pendiente':'pendiente','Completada':'completada','Cancelada':'cancelada','No asistió':'vencida','Incumplida':'vencida','Activa':'activa','Inactiva':'vencida','Descanso':'descanso','Vigente':'activa','Vencida':'vencida','Sin promoción':'descanso','Normal':'activa','Bajo':'pendiente','Agotado':'vencida','Aprobado':'activa','Rechazado':'vencida','Expirado':'vencida','No requerido':'descanso','Pago en tienda':'activa','Preparacion':'enproceso','Preparación':'enproceso','Enviado':'confirmada','Entregado':'activa'};
   return `<span class="badge-pill badge-${map[status]||'pendiente'}">${status}</span>`;
 }
 function markInvalid(id, invalid){
@@ -2174,11 +2284,15 @@ function saveCrud(){
     }
   }
 
-  if(mode === 'add') data[section].push(values);
-  else {
-    values.dbId = data[section][index].dbId;
-    data[section][index] = values;
-  }
+  if(section === 'productos'){
+      values.stock = String(Math.max(0, Math.min(58, parseInt(values.stock,10)||0)));
+      values.stockMin = String(Math.max(0, Math.min(58, parseInt(values.stockMin,10)||0)));
+    }
+    if(mode === 'add') data[section].push(values);
+    else {
+      values.dbId = data[section][index].dbId;
+      data[section][index] = values;
+    }
 
   bootstrap.Modal.getInstance(document.getElementById('crudModal')).hide();
   showToast(mode==='add' ? 'Registro agregado' : 'Registro actualizado');
@@ -2460,7 +2574,7 @@ function renderResenasAdmin(){
 }
 
 async function eliminarResenaAdmin(id){
-  if(!confirm('¿Eliminar esta reseña? Esta acción no se puede deshacer.')) return;
+  if(!(await confirmAction('¿Eliminar esta reseña? Esta acción no se puede deshacer.', 'Eliminar', 'Cancelar'))) return;
   try{
     const { error } = await supabaseClient.from('resenas').delete().eq('id', id);
     if(error){ console.error('Error eliminando reseña:', error); showToast('No se pudo eliminar la reseña.'); return; }
@@ -2772,8 +2886,14 @@ function renderConfiguracion(){
       <div class="mb-3"><label class="form-label-sm d-block">Teléfono</label><input id="cfg-telefono" class="form-control form-control-login" style="padding-left:.8rem" value="${escapeHtml(c.telefono)}"></div>
       <div class="mb-3"><label class="form-label-sm d-block">Dirección</label><input id="cfg-direccion" class="form-control form-control-login" style="padding-left:.8rem" value="${escapeHtml(c.direccion)}"></div>
     </div>
+    <div class="card-soft p-3 mb-3" style="max-width:520px">
+      <p class="fw-medium mb-1" style="font-size:14px;color:var(--plum)">Cuenta de acceso (administradora)</p>
+      <p class="page-sub mb-3">Cambia el correo con el que inicias sesión. Supabase puede enviar una confirmación al nuevo correo.</p>
+      <div class="mb-3"><label class="form-label-sm d-block">Correo de acceso</label><input id="cfg-admin-email" type="email" class="form-control form-control-login" style="padding-left:.8rem" value="" placeholder="nuevo@correo.com"></div>
+      <button class="btn btn-brand btn-sm" onclick="guardarCorreoAdmin()">Guardar correo de acceso</button>
+    </div>
     <div class="card-soft p-3" style="max-width:520px">
-      <p class="fw-medium mb-1" style="font-size:14px;color:var(--plum)">Pagos en línea reales (Wompi)</p>
+      <p class="fw-medium mb-1" style="font-size:14px;color:var(--plum)">Pagos en linea reales (Wompi)</p>
       <p class="page-sub mb-3">Activa los pagos reales de la tienda y los anticipos de citas. La llave de integridad y la de eventos se guardan en la base y nunca se muestran en el navegador. Ejecuta <b>actualizacion_resenas_pagos.sql</b> en Supabase SQL Editor antes de configurar.</p>
       <div class="form-check form-switch mb-3">
         <input class="form-check-input" type="checkbox" role="switch" id="cfg-wompi-activo" ${c.wompiActivo?'checked':''}>
@@ -2942,6 +3062,42 @@ function showToast(msg, tipo){
   const t = new bootstrap.Toast(document.getElementById(id), { delay: 2200 });
   t.show();
   document.getElementById(id).addEventListener('hidden.bs.toast', () => document.getElementById(id).remove());
+}
+
+function confirmAction(msg, okText='Confirmar', cancelText='Cancelar'){
+  return new Promise(resolve => {
+    let modal = document.getElementById('uiConfirmModal');
+    if(!modal){
+      document.body.insertAdjacentHTML('beforeend', `
+        <div class="modal fade" id="uiConfirmModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+            <div class="modal-content" style="border-radius:14px;border:1px solid var(--border);overflow:hidden">
+              <div class="modal-body" style="padding:22px">
+                <div style="font-size:15px;font-weight:600;color:var(--plum);margin-bottom:8px">Confirmar accion</div>
+                <div id="uiConfirmMsg" style="font-size:13px;color:var(--text-mid);line-height:1.6"></div>
+              </div>
+              <div class="modal-footer" style="border-top:1px solid var(--border);padding:12px 16px;gap:8px">
+                <button type="button" class="btn btn-outline-brand btn-sm" id="uiConfirmCancel">Cancelar</button>
+                <button type="button" class="btn btn-brand btn-sm" id="uiConfirmOk">Confirmar</button>
+              </div>
+            </div>
+          </div>
+        </div>`);
+      modal = document.getElementById('uiConfirmModal');
+    }
+    document.getElementById('uiConfirmMsg').textContent = msg;
+    const okBtn = document.getElementById('uiConfirmOk');
+    const cancelBtn = document.getElementById('uiConfirmCancel');
+    okBtn.textContent = okText;
+    cancelBtn.textContent = cancelText;
+    const bsModal = new bootstrap.Modal(modal);
+    let done = false;
+    const cleanup = (val) => { if(done) return; done=true; resolve(val); bsModal.hide(); };
+    okBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick = () => cleanup(false);
+    modal.addEventListener('hidden.bs.modal', () => { if(!done){ done=true; resolve(false); } }, { once:true });
+    bsModal.show();
+  });
 }
 
 function showUndoToast(msg, undoFn){

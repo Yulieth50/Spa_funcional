@@ -994,9 +994,12 @@ section[id]{scroll-margin-top:76px}
           <p style="font-size:13px;color:var(--text-mid);margin-bottom:1.2rem;font-weight:300">Completa tus datos para confirmar la reserva.</p>
           <div class="row g-3 mb-2">
             <div class="col-md-6"><label class="form-label-custom">Nombre completo</label><input type="text" class="form-input-custom" id="b-nombre" placeholder="Tu nombre completo"></div>
-            <div class="col-md-6"><label class="form-label-custom">WhatsApp</label><input type="tel" class="form-input-custom" id="b-tel" placeholder="3217464430"></div>
+            <div class="col-md-6"><label class="form-label-custom">Cedula / Documento</label><input type="text" class="form-input-custom" id="b-cedula" placeholder="Numero de documento" inputmode="numeric"></div>
           </div>
-          <div class="mb-3"><label class="form-label-custom">Correo electrónico</label><input type="email" class="form-input-custom" id="b-email" placeholder="Para enviar tu confirmación"></div>
+          <div class="row g-3 mb-2">
+            <div class="col-md-6"><label class="form-label-custom">WhatsApp</label><input type="tel" class="form-input-custom" id="b-tel" placeholder="3217464430"></div>
+            <div class="col-md-6"><label class="form-label-custom">Correo electronico</label><input type="email" class="form-input-custom" id="b-email" placeholder="Para enviar tu confirmacion y comprobante"></div>
+          </div>
           <div class="mb-3"><label class="form-label-custom">Notas (opcional)</label><input type="text" class="form-input-custom" id="b-notas" placeholder="Alergias, preferencias de color, etc."></div>
           <div class="d-flex justify-content-between pt-3 border-top" style="border-color:var(--border)!important">
             <button class="btn-back-step" onclick="prevStep(3)">← Atrás</button>
@@ -1014,9 +1017,10 @@ section[id]{scroll-margin-top:76px}
               <div class="confirm-row"><span class="confirm-label">Estilista</span><span class="confirm-val" id="c-est"></span></div>
               <div class="confirm-row"><span class="confirm-label">Nombre</span><span class="confirm-val" id="c-nom"></span></div>
               <div class="confirm-row"><span class="confirm-label">Tu correo</span><span class="confirm-val" id="c-mail" style="color:var(--rose-dark)"></span></div>
-              <div class="confirm-row d-none" id="c-anticipo-row"><span class="confirm-label">Anticipo a pagar</span><span class="confirm-val" id="c-anticipo" style="color:var(--rose-dark)"></span></div>
-            </div>
-            <p id="confirm-note" style="font-size:12px;color:var(--text-soft);line-height:1.7;margin-bottom:1.2rem">Tu cita quedará registrada de inmediato. Si necesitamos cambiar algo, te escribiremos por WhatsApp.</p>
+              <div class="confirm-row d-none" id="c-anticipo-row"><span class="confirm-label">Anticipo a pagar (50%)</span><span class="confirm-val" id="c-anticipo" style="color:var(--rose-dark)"></span></div>
+                <div class="confirm-row d-none" id="c-metodo-row"><span class="confirm-label">Metodo de pago</span><span class="confirm-val" style="min-width:220px"><select id="anticipo-metodo" class="form-select form-select-sm" style="font-size:12px"><option value="tarjeta">Tarjeta - Wompi (seguro)</option><option value="nequi">Nequi (via Wompi)</option><option value="transferencia">Transferencia / PSE (via Wompi)</option></select></span></div>
+              </div>
+             <div id="confirm-note" style="font-size:12px;color:var(--text-soft);line-height:1.7;margin-bottom:1.2rem;background:#fff8e6;border:1px solid #f0d9a8;border-radius:10px;padding:10px 12px">Selecciona el <b>metodo de pago</b> y paga el <b>50% de anticipo</b>. Al continuar, se abrira el pago seguro de Wompi, donde completarás los datos que pide la plataforma según el método elegido (tarjeta, PSE, Nequi o Bancolombia: número/cuenta, validaciones y clave dinámica/OTP se ingresan allí, no en esta página). Tienes <b>20 minutos</b> para confirmar el pago; si no se confirma, la cita no se asigna.</div>
             <div class="d-flex justify-content-between pt-3 border-top" style="border-color:var(--border)!important">
               <button class="btn-back-step" onclick="prevStep(4)">← Atrás</button>
               <button class="btn-next-step" id="btn-confirmar-cita" onclick="confirmarCita()">Confirmar cita ✓</button>
@@ -1154,7 +1158,7 @@ section[id]{scroll-margin-top:76px}
         </div>
       </div>
       <div class="col-12"><label class="form-label-custom">Nombre completo</label><input class="form-input-custom" id="cp-name" placeholder="Tu nombre completo"></div>
-      <div class="col-12"><label class="form-label-custom">Correo electrónico</label><input class="form-input-custom" id="cp-email" type="email" placeholder="tucorreo@email.com" readonly style="opacity:.75;cursor:not-allowed" title="El correo es tu usuario de acceso y no se puede cambiar desde aquí"></div>
+      <div class="col-12"><label class="form-label-custom">Correo electrónico</label><input class="form-input-custom" id="cp-email" type="email" placeholder="tucorreo@email.com"><div style="font-size:11px;color:var(--text-soft);margin-top:4px">Si cambias tu correo, Supabase puede enviarte una confirmación al nuevo correo.</div></div>
       <div class="col-12"><label class="form-label-custom">WhatsApp</label><input class="form-input-custom" id="cp-tel" type="tel" placeholder="3217464430"></div>
       <div class="col-12"><button class="btn-next-step" onclick="saveClientProfile()">Guardar cambios</button></div>
     </div>
@@ -1813,7 +1817,7 @@ function markInvalid(id, invalid, msg){
     host.insertAdjacentElement('afterend', d);
   }
 }
-['reg-name','reg-lname','reg-email','reg-tel','reg-pass','b-nombre','b-email','b-tel','login-email','login-pass'].forEach(function(id){
+['reg-name','reg-lname','reg-email','reg-tel','reg-pass','b-nombre','b-cedula','b-email','b-tel','login-email','login-pass'].forEach(function(id){
   const el = document.getElementById(id);
   if(el) el.addEventListener('input', function(){ markInvalid(id,false); });
 });
@@ -2983,14 +2987,16 @@ function nextStep(from){
     bState.estilista=document.getElementById('estilista-sel').value;
   }
   if(from===3){
-    bState.nombre=document.getElementById('b-nombre').value;
-    bState.email=document.getElementById('b-email').value;
-    const tel=document.getElementById('b-tel').value;
-    markInvalid('b-nombre', false); markInvalid('b-email', false); markInvalid('b-tel', false);
+    bState.nombre=document.getElementById('b-nombre').value.trim();
+    bState.cedula=document.getElementById('b-cedula').value.trim();
+    bState.email=document.getElementById('b-email').value.trim();
+    const tel=document.getElementById('b-tel').value.trim();
+    markInvalid('b-nombre', false); markInvalid('b-cedula', false); markInvalid('b-email', false); markInvalid('b-tel', false);
     if(!bState.nombre){markInvalid('b-nombre', true, 'Escribe tu nombre.');return}
+    if(!/^[0-9]{5,15}$/.test(bState.cedula.replace(/[.\s]/g,''))){markInvalid('b-cedula', true, 'Escribe tu cedula o documento (solo numeros).');return}
     if(!bState.email){markInvalid('b-email', true, 'Escribe tu correo.');return}
-    if(!isValidEmail(bState.email)){markInvalid('b-email', true, 'Ingresa un correo válido, por ejemplo nombre@gmail.com.');return}
-    if(tel && !isValidPhone(tel)){markInvalid('b-tel', true, 'Escribe solo dígitos, por ejemplo 3217464430.');return}
+    if(!isValidEmail(bState.email)){markInvalid('b-email', true, 'Ingresa un correo valido, por ejemplo nombre@gmail.com.');return}
+    if(tel && !isValidPhone(tel)){markInvalid('b-tel', true, 'Escribe solo digitos, por ejemplo 3217464430.');return}
     bState.tel = tel;
     document.getElementById('c-srv').textContent=bState.service;
     document.getElementById('c-fecha').textContent=bState.date;
@@ -3005,18 +3011,48 @@ function nextStep(from){
 }
 async function prepararResumenAnticipo(){
   bState.anticipoMonto = 0;
-  document.getElementById('c-anticipo-row').classList.add('d-none');
-  document.getElementById('btn-confirmar-cita').textContent = 'Confirmar cita ✓';
-  document.getElementById('confirm-note').textContent = NOTA_CONFIRMACION;
-  if(!configPago.anticipoActivo || !configPago.wompiActivo || !configPago.wompiPublicKey || !configPago.wompiIntegrityConfigured) return;
+  const row = document.getElementById('c-anticipo-row');
+  const metodoRow = document.getElementById('c-metodo-row');
+  const btn = document.getElementById('btn-confirmar-cita');
+  const note = document.getElementById('confirm-note');
+  row.classList.add('d-none');
+  if(metodoRow) metodoRow.classList.add('d-none');
+  btn.disabled = false;
+  btn.textContent = 'Pagar anticipo 50% y confirmar';
+  note.innerHTML = 'Selecciona el <b>metodo de pago</b> y paga el <b>50% de anticipo</b>. Al continuar, se abrira el pago seguro de Wompi, donde completarás los datos que pide la plataforma según el método elegido (tarjeta, PSE, Nequi o Bancolombia: número/cuenta, validaciones y clave dinámica/OTP se ingresan allí, no en esta página). Tienes <b>20 minutos</b> para confirmar el pago; si no se confirma, la cita no se asigna.';
+
   const precio = await obtenerPrecioServicioActual(bState.service);
-  if(!precio) return; // si no encontramos el precio real, no bloqueamos la reserva pidiendo un anticipo
-  const anticipo = Math.round(precio * (configPago.anticipoPorcentaje / 100));
+  if(!precio){
+    bState.anticipoMonto = 0;
+    btn.disabled = true;
+    note.innerHTML = 'No pudimos obtener el precio real del servicio. Actualiza la pagina e intenta de nuevo.';
+    return;
+  }
+  const anticipo = Math.round(precio * 0.5);
   bState.anticipoMonto = anticipo;
-  document.getElementById('c-anticipo').textContent = `${formatPrecioLanding(anticipo)} (${configPago.anticipoPorcentaje}% del servicio)`;
-  document.getElementById('c-anticipo-row').classList.remove('d-none');
-  document.getElementById('btn-confirmar-cita').textContent = 'Pagar anticipo y confirmar →';
-  document.getElementById('confirm-note').textContent = 'Pagarás el anticipo de forma segura con Wompi (tarjeta, PSE, Nequi). El resto se paga en el spa.';
+  document.getElementById('c-anticipo').textContent = `${formatPrecioLanding(anticipo)} (50% de ${formatPrecioLanding(precio)})`;
+  row.classList.remove('d-none');
+  if(metodoRow) metodoRow.classList.remove('d-none');
+
+  // Llenar metodos disponibles
+  const sel = document.getElementById('anticipo-metodo');
+  if(sel){
+    const opts = [];
+    if(configPago.wompiActivo && configPago.wompiPublicKey && configPago.wompiIntegrityConfigured){
+      opts.push('<option value="wompi">Pago en linea (Wompi: tarjeta, PSE, Nequi, Bancolombia)</option>');
+    }
+    if(!opts.length){
+      opts.push('<option value="">No hay metodos de pago configurados</option>');
+    }
+    sel.innerHTML = opts.join('');
+  }
+
+  if(!configPago.wompiActivo || !configPago.wompiPublicKey || !configPago.wompiIntegrityConfigured){
+    btn.disabled = true;
+    note.innerHTML = 'El pago en linea con Wompi no esta configurado. La administradora debe configurar las llaves en Admin > Configuracion para poder cobrar el anticipo real del 50%.';
+    showToast('Para reservar debes pagar el 50% por adelantado. Wompi aun no esta configurado.');
+    return;
+  }
 }
 function prevStep(from){if(from>1)goStep(from-1)}
 /* ---------------- Supabase: helpers de citas ---------------- */
@@ -3134,8 +3170,10 @@ async function syncCitaToSupabase(s, isUpdate){
     cliente_id: clienteId, empleado_id: empleadoId, servicio_id: servicioId,
     fecha: s.dateISO, hora: s.timeISO, estado: s.pago_estado === 'Pendiente' ? 'Pendiente' : 'Confirmada',
     pago_estado: s.pago_estado || 'No requerido',
-    pago_referencia: s.pago_referencia || null,
-    pago_monto: s.pago_monto || null
+    pago_referencia: s.pago_referencia || '',
+    pago_monto: s.pago_monto || 0,
+    expira_pago_en: s.expira_pago_en || null,
+    comprobante_numero: s.comprobante_numero || ''
   };
   if(s.pago_wompi_id) payload.pago_wompi_id = s.pago_wompi_id;
   try{
@@ -3162,14 +3200,74 @@ async function syncCitaToSupabase(s, isUpdate){
 async function confirmarCita(){
   const btn = document.getElementById('btn-confirmar-cita');
   const originalBtnText = btn ? btn.textContent : '';
-  let pagoInfo = { pago_estado: 'No requerido', pago_referencia: null, pago_monto: null, pago_wompi_id: null };
+  let pagoInfo = { pago_estado: 'No requerido', pago_referencia: '', pago_monto: 0, pago_wompi_id: '', expira_pago_en: null, comprobante_numero: '' };
+
+  // Bloqueo real: 3 inasistencias seguidas => perfil inactivo
+  try{
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    const emailCli = String((session && session.user && session.user.email) || bState.email || '').trim().toLowerCase();
+    if(emailCli){
+      const { data: cli } = await supabaseClient.from('clientes').select('id, estado').ilike('email', emailCli).limit(1).maybeSingle();
+      if(cli && cli.id){
+        const { data: puede, error: ePuede } = await supabaseClient.rpc('cliente_puede_agendar', { p_cliente_id: cli.id });
+        if(!ePuede && puede && puede.ok === false){
+          if(btn){ btn.disabled = false; btn.textContent = originalBtnText; }
+          showToast('Tu perfil esta inactivo por 3 inasistencias seguidas. No puedes agendar citas hasta que la administradora reactive tu cuenta.');
+          return;
+        }
+        if(String(cli.estado||'').toLowerCase() === 'inactivo'){
+          if(btn){ btn.disabled = false; btn.textContent = originalBtnText; }
+          showToast('Tu perfil esta inactivo. No puedes agendar citas hasta que la administradora reactive tu cuenta.');
+          return;
+        }
+      }
+    }
+  }catch(e){ console.warn('No se pudo validar estado de la clienta:', e); }
+
+  const esReprogramacion = bState.editIndex !== null;
+  const dbIdPrevio = esReprogramacion ? clientAppts[bState.editIndex].dbId : undefined;
 
   if(bState.anticipoMonto > 0){
-    if(btn){ btn.disabled = true; btn.textContent = 'Preparando el pago...'; }
+    const metodo = document.getElementById('anticipo-metodo')?.value || 'wompi';
+    if(metodo !== 'wompi' || !configPago.wompiActivo || !configPago.wompiPublicKey || !configPago.wompiIntegrityConfigured){
+      showToast('Para reservar debes pagar el 50% por adelantado con un metodo en linea configurado (Wompi).');
+      return;
+    }
+
+    if(btn){ btn.disabled = true; btn.textContent = 'Reservando tu cita...'; }
     const referencia = 'cita-' + Date.now() + '-' + Math.floor(Math.random()*10000);
-    const amountInCents = Math.round(bState.anticipoMonto * 100);
+    const expiraPago = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+    const comprobante = 'COMP-CITA-' + Date.now().toString().slice(-10);
+    pagoInfo = {
+      pago_estado: 'Pendiente',
+      pago_referencia: referencia,
+      pago_monto: bState.anticipoMonto,
+      pago_wompi_id: '',
+      expira_pago_en: expiraPago,
+      comprobante_numero: comprobante
+    };
+
+    // 1) Guardar cita pendiente (reserva el cupo por 20 minutos)
+    bState.pago_estado = 'Pendiente';
+    const reserva = await syncCitaToSupabase({ ...bState, dbId: dbIdPrevio, ...pagoInfo }, esReprogramacion && !!dbIdPrevio);
+    if(!reserva.ok){
+      if(btn){ btn.disabled = false; btn.textContent = originalBtnText; }
+      if(reserva.motivo === 'ocupado' || reserva.motivo === 'sin_cupo'){
+        showToast('Ese horario ya fue tomado por otra clienta. Elige otro, por favor.');
+        renderTimeSlotsForSelectedDate();
+        bState.time = ''; bState.timeISO = '';
+      } else {
+        showToast('No pudimos reservar tu cita. Intenta de nuevo.');
+      }
+      return;
+    }
+    const citaDbId = reserva.dbId;
+
+    // 2) Obtener firma Wompi
+    if(btn) btn.textContent = 'Preparando el pago...';
     let firmaInfo = null;
     try{
+      const amountInCents = Math.round(bState.anticipoMonto * 100);
       const { data, error } = await supabaseClient.rpc('wompi_firma_checkout', {
         p_reference: referencia,
         p_amount_cents: amountInCents,
@@ -3181,19 +3279,20 @@ async function confirmarCita(){
 
     if(!firmaInfo || !firmaInfo.ok || !firmaInfo.signature){
       if(btn){ btn.disabled = false; btn.textContent = originalBtnText; }
-      const motivo = firmaInfo && firmaInfo.motivo;
-      showToast(motivo === 'llaves_incompletas' || motivo === 'sin_configuracion' || motivo === 'wompi_inactivo'
-        ? 'El pago en línea aún no está habilitado. La administradora debe configurar Wompi. Puedes reservar sin anticipo.'
-        : 'No pudimos iniciar el pago en este momento. Intenta de nuevo en unos minutos.');
+      showToast('Tu cita quedo reservada como pendiente por 20 minutos, pero no pudimos iniciar el pago. Completa el pago antes de que venza o la cita se cancelara automaticamente.');
+      await loadMisCitasFromSupabase();
       return;
     }
 
-    if(btn) btn.textContent = 'Esperando el pago...';
     if(typeof WidgetCheckout === 'undefined'){
       if(btn){ btn.disabled = false; btn.textContent = originalBtnText; }
-      showToast('No pudimos cargar el widget de Wompi. Revisa tu conexión e intenta de nuevo.');
+      showToast('Tu cita quedo reservada por 20 minutos. No pudimos cargar Wompi; recarga la pagina e intenta pagar antes de que venza.');
+      await loadMisCitasFromSupabase();
       return;
     }
+
+    if(btn) btn.textContent = 'Esperando el pago (20 min)...';
+    const amountInCents = Math.round(bState.anticipoMonto * 100);
     const transaccion = await new Promise((resolve) => {
       const checkout = new WidgetCheckout({
         currency: firmaInfo.currency || 'COP',
@@ -3210,69 +3309,84 @@ async function confirmarCita(){
       checkout.open((resultado) => resolve(resultado?.transaction || null));
     });
 
-    if(!transaccion || ['DECLINED','ERROR','VOIDED'].includes(String(transaccion.status))){
+    const aprobado = transaccion && transaccion.status === 'APPROVED';
+    if(aprobado){
+      const { error: upErr } = await supabaseClient.from('citas').update({
+        estado: 'Confirmada',
+        pago_estado: 'Aprobado',
+        pago_wompi_id: transaccion.id || '',
+        pago_confirmado_en: new Date().toISOString(),
+        comprobante_numero: comprobante
+      }).eq('id', citaDbId);
+      if(upErr) console.error('Error confirmando pago de cita:', upErr);
+      pagoInfo.pago_estado = 'Aprobado';
+      pagoInfo.pago_wompi_id = transaccion.id || '';
+      pagoInfo.comprobante_numero = comprobante;
+    } else {
       if(btn){ btn.disabled = false; btn.textContent = originalBtnText; }
-      showToast('El pago no se completó. Puedes intentarlo de nuevo cuando quieras.');
+      showToast('El pago no se completo. Tu cita quedo reservada como pendiente por 20 minutos; si no se confirma el pago en ese tiempo, no se asignara.');
+      await loadMisCitasFromSupabase();
       return;
     }
 
-    const aprobado = transaccion.status === 'APPROVED';
-    pagoInfo = {
-      pago_estado: aprobado ? 'Aprobado' : 'Pendiente',
-      pago_referencia: referencia,
-      pago_monto: bState.anticipoMonto,
-      pago_wompi_id: transaccion.id || null
-    };
-    if(!aprobado){
-      showToast('Tu pago quedó en verificación. La cita se guardará como pendiente hasta que Wompi confirme.');
+    if(btn){ btn.disabled = false; btn.textContent = originalBtnText; }
+    const dbId = citaDbId;
+    document.getElementById('confirm-block').style.display='none';
+    document.getElementById('success-panel').classList.remove('d-none');
+    document.getElementById('success-msg').innerHTML = `Tu cita de <strong>${escapeHtml(bState.service)}</strong> el <strong>${escapeHtml(bState.date)}</strong> a las <strong>${escapeHtml(bState.time)}</strong> quedo <strong>confirmada</strong>. Anticipo 50% pagado. Comprobante: <strong>${escapeHtml(comprobante)}</strong>.<br>Si necesitas cambiar algo, escribenos por WhatsApp.`;
+    mostrarAccionesExito();
+    if(esReprogramacion){
+      const idx = bState.editIndex;
+      updateClientAppt(idx, { ...bState, pago_estado: 'Aprobado' });
+      clientAppts[idx].dbId = dbId;
+      addNotif('correo', 'Cita reprogramada y anticipo pagado', `${bState.service} - ${bState.date}, ${bState.time}. Comprobante ${comprobante}.`);
+    } else {
+      addClientAppt({ ...bState, pago_estado: 'Aprobado' });
+      clientAppts[clientAppts.length - 1].dbId = dbId;
+      addNotif('correo', 'Cita confirmada y anticipo pagado', `${bState.service} con ${bState.estilista} - ${bState.date}, ${bState.time}. Comprobante ${comprobante}.`);
     }
+    if(NOTIFICACIONES_ACTIVAS) addNotif('recordatorio', 'Recordatorio programado', `Te avisaremos por WhatsApp y correo 24 horas antes de tu cita del ${bState.date}.`);
+    return;
   }
 
+  // Sin anticipo (no deberia ocurrir con regla 50%), pero se maneja
   if(btn){ btn.disabled = true; btn.textContent = 'Guardando tu cita...'; }
-
-  const esReprogramacion = bState.editIndex !== null;
-  const dbIdPrevio = esReprogramacion ? clientAppts[bState.editIndex].dbId : undefined;
   bState.pago_estado = pagoInfo.pago_estado;
   const resultado = await syncCitaToSupabase({...bState, dbId: dbIdPrevio, ...pagoInfo}, esReprogramacion && !!dbIdPrevio);
-
   if(btn){ btn.disabled = false; btn.textContent = originalBtnText; }
-
   if(!resultado.ok){
     if(resultado.motivo === 'ocupado' || resultado.motivo === 'sin_cupo'){
       showToast('Ese horario ya fue tomado por otra clienta. Elige otro, por favor.');
-      renderTimeSlotsForSelectedDate(); // refresca la grilla para que ya no se pueda seleccionar
+      renderTimeSlotsForSelectedDate();
       bState.time = ''; bState.timeISO = '';
     } else if(resultado.motivo === 'empleada_no_encontrada'){
-      showToast('No pudimos identificar la estilista seleccionada. Actualiza la página y vuelve a elegirla.');
+      showToast('No pudimos identificar la estilista seleccionada. Actualiza la pagina y vuelve a elegirla.');
     } else {
-      showToast(pagoInfo.pago_estado === 'No requerido'
-        ? 'No pudimos guardar tu cita en el sistema. Por favor escríbenos por WhatsApp para confirmarla manualmente.'
-        : 'Tu pago se procesó, pero no pudimos guardar la cita. Escríbenos por WhatsApp con tu comprobante para confirmarla manualmente.');
+      showToast('No pudimos guardar tu cita en el sistema. Por favor escribenos por WhatsApp para confirmarla manualmente.');
     }
-    return; // se queda en el paso de confirmación, NO se muestra "cita confirmada"
+    return;
   }
   const dbId = resultado.dbId;
-
   document.getElementById('confirm-block').style.display='none';
   document.getElementById('success-panel').classList.remove('d-none');
   const pagoPendiente = pagoInfo.pago_estado === 'Pendiente';
   document.getElementById('success-msg').innerHTML = esReprogramacion
-    ? 'Tu cita fue <strong>reprogramada</strong> para el <strong>'+escapeHtml(bState.date)+'</strong> a las <strong>'+escapeHtml(bState.time)+'</strong>.'+(pagoPendiente?'<br>Tu anticipo está en verificación; te avisaremos cuando Wompi lo confirme.':'')+(NOTIFICACIONES_ACTIVAS?'<br>Enviamos la confirmación a <strong>'+escapeHtml(bState.email)+'</strong>.':'<br>Si necesitas cambiar algo, escríbenos por WhatsApp.')
-    : 'Tu cita de <strong>'+escapeHtml(bState.service)+'</strong> el <strong>'+escapeHtml(bState.date)+'</strong> a las <strong>'+escapeHtml(bState.time)+'</strong> '+(pagoPendiente?'quedó guardada y el anticipo está en verificación.':'está confirmada.')+(NOTIFICACIONES_ACTIVAS?'<br>Enviamos el recordatorio a <strong>'+escapeHtml(bState.email)+'</strong>.':'<br>Si necesitas cambiar algo, escríbenos por WhatsApp.');
-
+    ? 'Tu cita fue <strong>reprogramada</strong> para el <strong>'+escapeHtml(bState.date)+'</strong> a las <strong>'+escapeHtml(bState.time)+'</strong>.'+(NOTIFICACIONES_ACTIVAS?'<br>Enviamos la confirmacion a <strong>'+escapeHtml(bState.email)+'</strong>.':'')
+    : 'Tu cita de <strong>'+escapeHtml(bState.service)+'</strong> el <strong>'+escapeHtml(bState.date)+'</strong> a las <strong>'+escapeHtml(bState.time)+'</strong> esta confirmada.'+(NOTIFICACIONES_ACTIVAS?'<br>Enviamos el recordatorio a <strong>'+escapeHtml(bState.email)+'</strong>.':'');
   mostrarAccionesExito();
   if(esReprogramacion){
     const idx = bState.editIndex;
     updateClientAppt(idx, bState);
     clientAppts[idx].dbId = dbId;
-    addNotif('correo', 'Cita reprogramada', `Tu cita de ${bState.service} quedó para el ${bState.date} a las ${bState.time}.${NOTIFICACIONES_ACTIVAS ? ' Confirmación enviada a '+bState.email+'.' : ''}`);
+    addNotif('correo', 'Cita reprogramada', `Tu cita de ${bState.service} quedo para el ${bState.date} a las ${bState.time}.`);
   } else {
     addClientAppt(bState);
     clientAppts[clientAppts.length - 1].dbId = dbId;
-    addNotif('correo', pagoPendiente ? 'Cita guardada - anticipo en verificación' : 'Cita confirmada', `${bState.service} con ${bState.estilista} — ${bState.date}, ${bState.time}.${NOTIFICACIONES_ACTIVAS ? ' Confirmación enviada a '+bState.email+'.' : ''}`);
+    addNotif('correo', 'Cita confirmada', `${bState.service} con ${bState.estilista} - ${bState.date}, ${bState.time}.`);
   }
   if(NOTIFICACIONES_ACTIVAS) addNotif('recordatorio', 'Recordatorio programado', `Te avisaremos por WhatsApp y correo 24 horas antes de tu cita del ${bState.date}.`);
 }
+
 async function mostrarAccionesExito(){
   const box = document.getElementById('success-actions');
   if(!box) return;
@@ -3300,11 +3414,11 @@ async function mostrarAccionesExito(){
     + '<a href="'+wa+'" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i>Escribir por WhatsApp</a>';
 }
 function resetBooking(){
-  bState={service:'',date:'',dateISO:'',time:'',timeISO:'',estilista:'',nombre:'',email:'',tel:'',editIndex:null};
+  bState={service:'',date:'',dateISO:'',time:'',timeISO:'',estilista:'',nombre:'',cedula:'',email:'',tel:'',editIndex:null};
   document.querySelectorAll('.srv-opt').forEach(o=>o.classList.remove('selected'));
   document.querySelectorAll('.time-slot').forEach(t=>t.classList.remove('selected'));
   const tsg=document.getElementById('time-slots-grid'); if(tsg) tsg.innerHTML='<p style="font-size:12.5px;color:var(--text-soft);margin:0">Selecciona una fecha en el calendario para ver los horarios.</p>';
-  ['b-nombre','b-tel','b-email','b-notas'].forEach(id=>document.getElementById(id).value='');
+  ['b-nombre','b-cedula','b-tel','b-email','b-notas'].forEach(id=>{const el=document.getElementById(id); if(el) el.value='';});
   document.getElementById('confirm-block').style.display='';
   document.getElementById('success-panel').classList.add('d-none');
   goStep(1);
@@ -3339,6 +3453,7 @@ async function loadMisCitasFromSupabase(){
     if(nextBox) nextBox.innerHTML = SKEL_NEXT;
     const tb = document.getElementById('client-appts-table');
     if(tb) tb.innerHTML = '<tr><td colspan="5"><div class="skel" style="height:18px;margin:6px 0"></div></td></tr>'.repeat(3);
+    await supabaseClient.rpc('marcar_pagos_expirados').catch(()=>{});
     const { data: rows, error } = await supabaseClient.from('citas')
       .select('id, fecha, hora, estado, servicios(nombre), empleados(nombre)')
       .eq('cliente_id', cliente.id)
@@ -3525,6 +3640,7 @@ function switchClientTab(tab){
   }
   if(tab === 'fidelidad') renderFidelidadCliente();
   if(tab === 'espera') renderMiListaEspera();
+  if(tab === 'compras'){ loadMisComprasFromSupabase(); startComprasExpiryTimer(); } else { stopComprasExpiryTimer(); }
 }
 
 /* ---------------- notificaciones (bandeja en el panel de la clienta; el envío real de correo lo hace la Edge Function enviar-notificaciones) ---------------- */
@@ -3688,35 +3804,92 @@ async function renderFidelidadCliente(){
 
 /* ---------------- compras ---------------- */
 let clientPurchases = [];
+function estadoPedidoClass(est){
+  const e=String(est||'').toLowerCase();
+  if(e.includes('entregado')) return 'badge-activa';
+  if(e.includes('enviado')) return 'badge-confirmada';
+  if(e.includes('prepar')) return 'badge-enproceso';
+  if(e.includes('cancel')||e.includes('expir')||e.includes('rechaz')) return 'badge-vencida';
+  return 'badge-pendiente';
+}
+function estadoPagoClass(est){
+  const e=String(est||'').toLowerCase();
+  if(e.includes('aprob')||e.includes('pagado')||e.includes('tienda')) return 'badge-activa';
+  if(e.includes('pend')) return 'badge-pendiente';
+  return 'badge-vencida';
+}
 function renderClientPurchases(){
   const el = document.getElementById('client-purchases-list');
   if(!el) return;
-  el.innerHTML = clientPurchases.length === 0
-    ? '<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-bag"></i></div>Aún no has realizado compras.<div class="empty-sub">Descubre nuestros productos para el cuidado de tu cabello y piel.</div><button class="empty-cta" data-s="productos" onclick="irASeccion(this.dataset.s)">Ir a la tienda</button></div>'
-    : `<table class="dash-table w-100"><thead><tr><th>Fecha</th><th>Producto</th><th>Precio</th></tr></thead><tbody>
-        ${clientPurchases.map(p => `<tr><td>${escapeHtml(p.date)}</td><td>${escapeHtml(p.name)}</td><td>$${p.price.toLocaleString('es-CO')}</td></tr>`).join('')}
-      </tbody></table>`;
+  if(clientPurchases.length === 0){
+    el.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-bag"></i></div>Aun no has realizado compras.<div class="empty-sub">Descubre nuestros productos para el cuidado de tu cabello y piel.</div><button class="empty-cta" data-s="productos" onclick="irASeccion(this.dataset.s)">Ir a la tienda</button></div>';
+    return;
+  }
+  el.innerHTML = clientPurchases.map(p => {
+    const items = (p.items||[]).map(it => `<div style="font-size:12px;color:var(--text-mid)">• ${escapeHtml(it.nombre)} (ref. ${escapeHtml(String(it.referencia||p.referencia||''))}) x${it.cantidad} — ${formatPrecioLanding(it.precio)}</div>`).join('');
+    const expira = p.expira_pago_en ? new Date(p.expira_pago_en) : null;
+    const pendiente = String(p.estado_pago||'').toLowerCase().includes('pend');
+    const expirado = pendiente && expira && expira < new Date();
+    const plazo = (pendiente && expira && !expirado) ? `<div style="font-size:12px;color:#9a3412">Plazo de pago: 20 min (vence ${escapeHtml(expira.toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'}))})</div>` : '';
+    const comprobante = p.comprobante ? `<div style="font-size:12px"><b>Comprobante:</b> ${escapeHtml(p.comprobante)}${p.pago_confirmado_en ? ' · '+escapeHtml(new Date(p.pago_confirmado_en).toLocaleString('es-CO')) : ''}</div>` : '<div style="font-size:12px;color:var(--text-soft)">Comprobante: se genera al aprobarse el pago</div>';
+    return `<div class="appt-card">
+      <div class="appt-date">${escapeHtml(p.date||'')}<br><span style="font-size:11px">${escapeHtml(p.guia||'')}</span></div>
+      <div style="flex:1">
+        <div style="font-weight:500">${escapeHtml(p.cliente||'Compra')}</div>
+        ${items || '<div style="font-size:12px;color:var(--text-soft)">Sin detalle</div>'}
+        <div style="font-size:12px;color:var(--text-soft)">Referencia pago: ${escapeHtml(p.referencia||'—')} · Total: <b>${formatPrecioLanding(p.total||0)}</b></div>
+        <div style="font-size:12px;color:var(--text-soft)">Guia: ${escapeHtml(p.guia||'—')}</div>
+        ${comprobante}
+        ${plazo}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+        <span class="badge-pill ${estadoPagoClass(p.estado_pago)}">${escapeHtml(p.estado_pago||'Pendiente')}</span>
+        <span class="badge-pill ${estadoPedidoClass(p.estado_envio)}">${escapeHtml(p.estado_envio||'Preparacion')}</span>
+      </div>
+    </div>`;
+  }).join('');
 }
+let comprasExpiryTimer = null;
+function startComprasExpiryTimer(){
+  stopComprasExpiryTimer();
+  comprasExpiryTimer = setInterval(() => {
+    const tab = document.getElementById('client-tab-compras');
+    if(!tab || tab.classList.contains('d-none')){ stopComprasExpiryTimer(); return; }
+    loadMisComprasFromSupabase();
+  }, 30000);
+}
+function stopComprasExpiryTimer(){ if(comprasExpiryTimer){ clearInterval(comprasExpiryTimer); comprasExpiryTimer = null; } }
 async function loadMisComprasFromSupabase(){
   try{
     const { data: { session } } = await supabaseClient.auth.getSession();
     if(!session) return;
     const { data: cliente } = await buscarClientePorCorreo(session.user.email);
     if(!cliente) return;
+    await supabaseClient.rpc('marcar_ventas_expiradas').catch(()=>{});
     const { data: rows, error } = await supabaseClient.from('ventas')
-      .select('fecha, ventas_detalle(cantidad, precio_unitario, productos(nombre))')
-      .eq('cliente_id', cliente.id).order('fecha', { ascending:false });
+      .select('id,fecha,created_at,total,estado,estado_pago,estado_envio,numero_guia,referencia_pago,comprobante_numero,pago_confirmado_en,expira_pago_en,cliente_nombre,ventas_detalle(cantidad,precio_unitario,nombre,producto_nombre,producto_id)')
+      .eq('cliente_id', cliente.id).order('created_at', { ascending:false });
     if(error){ console.error('Supabase (mis compras):', error); return; }
-    clientPurchases = [];
-    (rows||[]).forEach(v => {
-      (v.ventas_detalle||[]).forEach(d => {
-        if(!d.productos) return; // los servicios no se muestran en "mis compras", solo productos
-        clientPurchases.push({
-          name: d.productos.nombre, price: Number(d.precio_unitario) || 0,
-          date: new Date(v.fecha).toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric' })
-        });
-      });
-    });
+    clientPurchases = (rows||[]).map(v => ({
+      id: v.id,
+      cliente: v.cliente_nombre || clientProfile.name || 'Cliente',
+      date: new Date(v.fecha || v.created_at).toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric' }),
+      total: Number(v.total)||0,
+      estado: v.estado || 'Pendiente',
+      estado_pago: v.estado_pago || 'Pendiente',
+      estado_envio: v.estado_envio || 'Preparacion',
+      guia: v.numero_guia || '',
+      referencia: v.referencia_pago || '',
+      comprobante: v.comprobante_numero || '',
+      pago_confirmado_en: v.pago_confirmado_en,
+      expira_pago_en: v.expira_pago_en,
+      items: (v.ventas_detalle||[]).map(d => ({
+        nombre: d.producto_nombre || d.nombre || 'Producto',
+        cantidad: Number(d.cantidad)||1,
+        precio: Number(d.precio_unitario)||0,
+        referencia: d.producto_id ? ('PROD-'+d.producto_id) : (v.referencia_pago || '')
+      }))
+    }));
     renderClientPurchases();
   }catch(e){ console.error('Supabase (mis compras):', e); }
 }
@@ -3724,24 +3897,41 @@ async function loadMisComprasFromSupabase(){
 /* ---------------- perfil ---------------- */
 let clientProfile = { name:'', tel:'', foto:'' };
 async function saveClientProfile(){
-  const tel = document.getElementById('cp-tel').value;
+  const tel = document.getElementById('cp-tel').value.trim();
   const nombre = document.getElementById('cp-name').value.trim();
+  const nuevoEmail = document.getElementById('cp-email').value.trim().toLowerCase();
   markInvalid('cp-tel', false);
-  if(tel && !isValidPhone(tel)){showToast('Ingresa un número de WhatsApp válido.');markInvalid('cp-tel', true);return}
+  markInvalid('cp-email', false);
+  if(tel && !isValidPhone(tel)){showToast('Ingresa un numero de WhatsApp valido.');markInvalid('cp-tel', true);return}
+  if(!nuevoEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevoEmail)){showToast('Ingresa un correo electronico valido.');markInvalid('cp-email', true);return}
   try{
     const { data: { session } } = await supabaseClient.auth.getSession();
-    if(!session){ showToast('Inicia sesión para guardar tu perfil.'); return; }
-    const { data: existente } = await buscarClientePorCorreo(session.user.email);
+    if(!session){ showToast('Inicia sesion para guardar tu perfil.'); return; }
+    const emailActual = String(session.user.email||'').toLowerCase();
+    const { data: existente } = await buscarClientePorCorreo(emailActual);
     if(existente){
-      const { error } = await supabaseClient.from('clientes').update({ nombre: nombre || undefined, telefono: tel || null }).eq('id', existente.id);
+      const { error } = await supabaseClient.from('clientes').update({ nombre: nombre || 'Cliente', telefono: tel || '', email: nuevoEmail }).eq('id', existente.id);
       if(error){ console.error('Supabase (perfil, clientes):', error); showToast('No pudimos guardar tu perfil. Intenta de nuevo.'); return; }
     } else {
-      const { error } = await crearClienteConCorreo(nombre || session.user.email, session.user.email, tel || null);
+      const { error } = await crearClienteConCorreo(nombre || nuevoEmail, nuevoEmail, tel || '');
       if(error){ console.error('Supabase (perfil, crear cliente):', error); showToast('No pudimos guardar tu perfil. Intenta de nuevo.'); return; }
+    }
+    // actualizar tabla usuarios si existe
+    await supabaseClient.from('usuarios').update({ nombre: nombre || 'Cliente', email: nuevoEmail }).eq('auth_id', session.user.id);
+    if(nuevoEmail !== emailActual){
+      const { error: authErr } = await supabaseClient.auth.updateUser({ email: nuevoEmail });
+      if(authErr){
+        console.error('Supabase (cambio correo auth):', authErr);
+        showToast('Perfil guardado, pero no se pudo cambiar el correo de acceso: ' + (authErr.message || 'error real'));
+      } else {
+        showToast('Perfil actualizado. Si Supabase lo requiere, confirma el cambio desde el correo enviado a tu nueva direccion.');
+      }
+    } else {
+      showToast('Perfil actualizado correctamente');
     }
     clientProfile.name = nombre;
     clientProfile.tel = tel;
-    showToast('Perfil actualizado correctamente');
+    if(USERS.clienta) USERS.clienta.email = nuevoEmail;
   }catch(e){ console.error('Supabase (perfil):', e); showToast('No pudimos guardar tu perfil. Intenta de nuevo.'); }
 }
 

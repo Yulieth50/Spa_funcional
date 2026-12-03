@@ -612,7 +612,7 @@ const listSections = {
   citas: {
     title:'Mis Citas', subtitle:'Todas tus citas agendadas', addLabel:'Nueva cita',
     columns:[{key:'fecha',label:'Fecha'},{key:'time',label:'Hora'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'status',label:'Estado',badge:true,cycle:true}],
-    formFields:[{key:'dateISO',label:'Fecha',type:'date'},{key:'time',label:'Hora (ej: 11:00 AM)'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'status',label:'Estado',type:'select',options:['Confirmada','En proceso','Pendiente','Completada','Cancelada']}],
+    formFields:[{key:'dateISO',label:'Fecha',type:'date'},{key:'time',label:'Hora (ej: 11:00 AM)'},{key:'client',label:'Cliente'},{key:'service',label:'Servicio'},{key:'status',label:'Estado',type:'select',options:['Confirmada','En proceso','Pendiente','Completada','No asistió','Cancelada']}],
     searchKeys:['client','service'], filterKey:'status', filterLabel:'Estado'
   },
   clientes: {
@@ -1266,6 +1266,14 @@ function onKanbanDrop(e, key, status){
   }
   kanbanDragIndex = null;
 }
+function setCitaEstadoRapido(id, estado){
+  const row = data.citas.find(c=>String(c.dbId)===String(id));
+  if(row) row.status = estado;
+  renderPage(state.active);
+  buildNotifications();
+  showToast('Cita '+estado.toLowerCase());
+  if(id){ supabaseClient.from('citas').update({ estado }).eq('id', id).then(({error})=>{ if(error) console.error('Error actualizando cita:', error); }); }
+}
 function cycleStatus(key, i){
   const cfg = listSections[key];
   const col = cfg.columns.find(c => c.cycle);
@@ -1287,7 +1295,7 @@ function cycleStatus(key, i){
   }
 }
 function badge(status){
-  const map = {'Confirmada':'confirmada','En proceso':'enproceso','Pendiente':'pendiente','Completada':'completada','Cancelada':'cancelada','Normal':'activa','Bajo':'pendiente','Agotado':'vencida'};
+  const map = {'Confirmada':'confirmada','En proceso':'enproceso','Pendiente':'pendiente','Completada':'completada','Cancelada':'cancelada','No asistió':'vencida','Incumplida':'vencida','Activa':'activa','Inactiva':'vencida','Aprobado':'activa','Rechazado':'vencida','Expirado':'vencida','Pago en tienda':'activa','Preparacion':'enproceso','Preparación':'enproceso','Enviado':'confirmada','Entregado':'activa','No requerido':'descanso'};
   return `<span class="badge-pill badge-${map[status]||'pendiente'}">${status}</span>`;
 }
 function refreshStockStatuses(){
@@ -1494,10 +1502,22 @@ function renderDashboard(){
     <div class="row g-3">
       <div class="col-lg-4">
         <div class="card-soft p-3">
-          <p class="fw-medium mb-2" style="font-size:14px">Mis citas de hoy</p>
-          ${citasHoy.length===0 ? `<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-calendar-check"></i></div>No tienes citas para hoy</div>` :
-          `<table class="table tbl mb-0"><thead><tr><th>Hora</th><th>Cliente</th><th>Servicio</th><th>Estado</th></tr></thead>
-          <tbody>${citasHoy.map((a)=>{const i=rows.indexOf(a);return `<tr><td>${escapeHtml(a.time)}</td><td>${escapeHtml(a.client)}</td><td>${escapeHtml(a.service)}</td><td><span class="badge-cycle" title="Clic para cambiar estado" onclick="cycleStatus('citas',${i})">${badge(a.status)}</span></td></tr>`;}).join('')}</tbody></table>`}
+          <p class="fw-medium mb-2" style="font-size:14px">Mis próximas citas</p>
+          ${(function(){
+            const hoy=new Date().toISOString().slice(0,10);
+            const prox=rows.filter(c=> (c.dateISO||'') >= hoy && !['Cancelada','Completada','No asistió'].includes(c.status))
+              .sort((a,b)=> (a.dateISO||'').localeCompare(b.dateISO||'') || (a.time||'').localeCompare(b.time||'')).slice(0,8);
+            if(!prox.length) return `<div class="empty-state"><div class="empty-state-icon"><i class="bi bi-calendar-check"></i></div>No tienes próximas citas</div>`;
+            return `<table class="table tbl mb-0"><thead><tr><th>Fecha</th><th>Hora</th><th>Cliente</th><th>Servicio</th><th>Estado</th><th>Accion</th></tr></thead><tbody>${
+              prox.map(a=>`<tr>
+                <td>${escapeHtml(a.dateISO||'')}</td><td>${escapeHtml(a.time||'')}</td><td>${escapeHtml(a.client||'')}</td><td>${escapeHtml(a.service||'')}</td>
+                <td>${badge(a.status)}</td>
+                <td style="white-space:nowrap">
+                  <button class="btn btn-sm" style="background:#e8f5e9;color:#2e7d32;border:1px solid #c8e6c9;padding:2px 8px;font-size:11px" onclick="setCitaEstadoRapido(${a.dbId},'Confirmada')">Confirmar</button>
+                  <button class="btn btn-sm" style="background:#ffebee;color:#c62828;border:1px solid #ffcdd2;padding:2px 8px;font-size:11px" onclick="setCitaEstadoRapido(${a.dbId},'Cancelada')">Cancelar</button>
+                </td></tr>`).join('')
+            }</tbody></table>`;
+          })()}
         </div>
       </div>
       <div class="col-lg-3">
@@ -1631,6 +1651,25 @@ function renderResenas(){
         <p style="font-size:12.5px;color:var(--text-mid);margin:0">"${escapeHtml(r.comment)}"</p>
       </div>`).join('')}`;
 }
+async function guardarCorreoPerfilTrabajadora(){
+  const el=document.getElementById('perfil-email');
+  const nuevo=String(el?.value||'').trim().toLowerCase();
+  if(!nuevo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevo)){ showToast('Ingresa un correo valido.'); return; }
+  try{
+    const { data:{session} } = await supabaseClient.auth.getSession();
+    if(!session){ showToast('Inicia sesion.'); return; }
+    const actual=String(session.user.email||'').toLowerCase();
+    await supabaseClient.from('usuarios').update({ email:nuevo }).eq('auth_id', session.user.id);
+    await supabaseClient.from('empleados').update({}).eq('id', 0); // no-op seguro
+    if(nuevo!==actual){
+      const { error } = await supabaseClient.auth.updateUser({ email:nuevo });
+      if(error){ showToast('No se pudo cambiar el correo de acceso: '+(error.message||'error')); return; }
+      showToast('Correo actualizado. Si Supabase lo requiere, confirma el cambio desde el nuevo correo.');
+    } else {
+      showToast('Correo guardado.');
+    }
+  }catch(e){ console.error(e); showToast('No se pudo guardar el correo.'); }
+}
 function renderPerfil(){
   const diasTrabajo = miTurno.filter(x => x.activo && x.inicio && x.fin).length;
   document.getElementById('page-perfil').innerHTML = `
@@ -1643,7 +1682,8 @@ function renderPerfil(){
           </div>
           <div class="mb-3"><label class="form-label-sm d-block">Nombre completo</label><input class="form-control form-control-login" style="padding-left:.8rem" value="${escapeHtml(miEmpleadoNombre||'')}" readonly></div>
           <div class="mb-3"><label class="form-label-sm d-block">Cargo</label><input class="form-control form-control-login" style="padding-left:.8rem" value="${escapeHtml(miEmpleadoRol||'')}" readonly></div>
-          <button class="btn btn-brand" onclick="showToast('Para cambiar tu información, contacta a la administradora')">Solicitar cambio</button>
+          <div class="mb-3"><label class="form-label-sm d-block">Correo de acceso</label><input id="perfil-email" type="email" class="form-control form-control-login" style="padding-left:.8rem" value="" placeholder="tucorreo@ejemplo.com"><div style="font-size:11px;color:var(--text-soft);margin-top:4px">Puedes cambiar tu correo de acceso. Supabase puede enviar confirmación al nuevo correo.</div></div>
+          <button class="btn btn-brand" onclick="guardarCorreoPerfilTrabajadora()">Guardar correo</button>
         </div>
       </div>
       <div class="col-lg-6">
