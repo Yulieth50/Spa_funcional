@@ -27,111 +27,80 @@
   <div class="note"><strong>Diferencia:</strong> El <b>modelo E-R</b> es conceptual (entidades, atributos, relaciones, cardinalidad). El <b>modelo relacional</b> es su implementación lógica/física (tablas, columnas, claves primarias y foráneas).</div>
 
   <div class="card">
-    <h2>1. Modelo Entidad-Relación (E-R) — conceptual</h2>
-    <div class="note"><strong>Conceptual:</strong> representa <em>entidades</em>, <em>atributos</em> y <em>relaciones</em> con su cardinalidad. No define tablas físicas, tipos SQL ni claves foráneas.</div>
+    <h2>1. Modelo Entidad-Relación (E-R) — conceptual (notación Chen)</h2>
+    <div class="note"><strong>Conceptual:</strong> entidades (rectángulos), atributos (elipses), relaciones (rombos) y cardinalidad. No representa tablas físicas ni claves foráneas.</div>
     <div class="mermaid">
-erDiagram
-    CLIENTE {
-        string nombre
-        string telefono
-        string email
-        string estado
-        string foto
-    }
-    EMPLEADO {
-        string nombre
-        string cargo
-        string especialidad
-        string telefono
-        boolean activo
-    }
-    SERVICIO {
-        string nombre
-        string descripcion
-        decimal precio
-        int duracion_minutos
-        string categoria
-        boolean activo
-    }
-    PRODUCTO {
-        string nombre
-        decimal precio
-        string categoria
-        int stock
-        boolean activo
-    }
-    CITA {
-        date fecha
-        string hora
-        string estado
-        string estado_pago
-        decimal monto_pago
-    }
-    RESENA {
-        string nombre_autor
-        string comentario
-        int calificacion
-        date fecha
-    }
-    VENTA {
-        decimal total
-        string metodo_pago
-        string estado
-        string estado_pago
-        string referencia_pago
-        string estado_envio
-        date fecha
-    }
-    DETALLE_VENTA {
-        string item
-        int cantidad
-        decimal precio_unitario
-    }
-    TURNO {
-        string dia_semana
-        date fecha
-        string hora_inicio
-        string hora_fin
-        boolean activo
-    }
-    LISTA_ESPERA {
-        date fecha_solicitada
-        string nombre
-        string telefono
-    }
-    HORARIO_NEGOCIO {
-        string dia_semana
-        string hora_apertura
-        string hora_cierre
-        boolean activo
-    }
-    CONFIGURACION_NEGOCIO {
-        string nombre_negocio
-        string telefono
-        string direccion
-        boolean wompi_activo
-        boolean anticipo_activo
-    }
-    USUARIO {
-        string nombre
-        string email
-        string rol
-    }
+flowchart TB
+  %% Entidades
+  CLIENTE[CLIENTE]
+  EMPLEADO[EMPLEADO]
+  SERVICIO[SERVICIO]
+  PRODUCTO[PRODUCTO]
+  CITA[CITA]
+  RESENA[RESENA]
+  VENTA[VENTA]
+  DETALLE_VENTA[DETALLE_VENTA]
+  TURNO[TURNO]
+  LISTA_ESPERA[LISTA_ESPERA]
 
-    CLIENTE ||--o{ CITA : "agenda"
-    EMPLEADO ||--o{ CITA : "atiende"
-    SERVICIO ||--o{ CITA : "es reservado en"
-    CLIENTE ||--o{ RESENA : "escribe"
-    EMPLEADO ||--o{ RESENA : "recibe"
-    CLIENTE ||--o{ VENTA : "realiza"
-    EMPLEADO ||--o{ VENTA : "registra"
-    VENTA ||--|{ DETALLE_VENTA : "contiene"
-    SERVICIO ||--o{ DETALLE_VENTA : "puede incluir"
-    PRODUCTO ||--o{ DETALLE_VENTA : "puede incluir"
-    EMPLEADO ||--o{ TURNO : "tiene"
-    CLIENTE ||--o{ LISTA_ESPERA : "se inscribe en"
-    EMPLEADO ||--o{ LISTA_ESPERA : "es solicitada para"
-    SERVICIO ||--o{ LISTA_ESPERA : "es solicitado"
+  %% Atributos principales
+  c_nom((nombre)) --- CLIENTE
+  c_tel((telefono)) --- CLIENTE
+  c_email((email)) --- CLIENTE
+  e_nom((nombre)) --- EMPLEADO
+  e_cargo((cargo)) --- EMPLEADO
+  e_esp((especialidad)) --- EMPLEADO
+  s_nom((nombre)) --- SERVICIO
+  s_pre((precio)) --- SERVICIO
+  s_dur((duracion)) --- SERVICIO
+  p_nom((nombre)) --- PRODUCTO
+  p_pre((precio)) --- PRODUCTO
+  p_stock((stock)) --- PRODUCTO
+  ci_fecha((fecha)) --- CITA
+  ci_hora((hora)) --- CITA
+  ci_est((estado)) --- CITA
+  r_cal((calificacion)) --- RESENA
+  r_com((comentario)) --- RESENA
+  v_total((total)) --- VENTA
+  v_est((estado_pago)) --- VENTA
+  v_ref((referencia_pago)) --- VENTA
+  dv_cant((cantidad)) --- DETALLE_VENTA
+  dv_pre((precio_unitario)) --- DETALLE_VENTA
+  t_dia((dia_semana)) --- TURNO
+  t_hi((hora_inicio)) --- TURNO
+  t_hf((hora_fin)) --- TURNO
+  le_fecha((fecha)) --- LISTA_ESPERA
+
+  %% Relaciones
+  R_AGENDA{agenda}
+  R_ATIENDE{atiende}
+  R_RESERVA{se_reserva}
+  R_ESCRIBE{escribe}
+  R_RECIBE{recibe}
+  R_COMPRA{realiza}
+  R_REGISTRA{registra}
+  R_CONTIENE{contiene}
+  R_INC_S{incluye_servicio}
+  R_INC_P{incluye_producto}
+  R_TURNO{tiene}
+  R_ESPERA{solicita}
+  R_ASIGNA{se_asigna}
+  R_ESP_S{para_servicio}
+
+  CLIENTE -- "1" --- R_AGENDA -- "N" --- CITA
+  EMPLEADO -- "1" --- R_ATIENDE -- "N" --- CITA
+  SERVICIO -- "1" --- R_RESERVA -- "N" --- CITA
+  CLIENTE -- "1" --- R_ESCRIBE -- "N" --- RESENA
+  EMPLEADO -- "1" --- R_RECIBE -- "N" --- RESENA
+  CLIENTE -- "1" --- R_COMPRA -- "N" --- VENTA
+  EMPLEADO -- "1" --- R_REGISTRA -- "N" --- VENTA
+  VENTA -- "1" --- R_CONTIENE -- "N" --- DETALLE_VENTA
+  SERVICIO -- "1" --- R_INC_S -- "N" --- DETALLE_VENTA
+  PRODUCTO -- "1" --- R_INC_P -- "N" --- DETALLE_VENTA
+  EMPLEADO -- "1" --- R_TURNO -- "N" --- TURNO
+  CLIENTE -- "1" --- R_ESPERA -- "N" --- LISTA_ESPERA
+  EMPLEADO -- "1" --- R_ASIGNA -- "N" --- LISTA_ESPERA
+  SERVICIO -- "1" --- R_ESP_S -- "N" --- LISTA_ESPERA
     </div>
   </div>
 
