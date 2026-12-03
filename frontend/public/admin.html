@@ -596,6 +596,15 @@ document.getElementById('login-form').addEventListener('submit', async function(
   const pass = document.getElementById('login-password').value;
   const err = document.getElementById('login-error');
   err.classList.add('d-none');
+  markInvalid('login-email', false);
+  markInvalid('login-password', false);
+  if(!email || !pass){
+    if(!email) markInvalid('login-email', true);
+    if(!pass) markInvalid('login-password', true);
+    err.textContent = 'Completa tu correo y contraseña para iniciar sesión.';
+    err.classList.remove('d-none');
+    return;
+  }
   const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
   if(error){ err.textContent = 'Correo o contraseña incorrectos.'; err.classList.remove('d-none'); return; }
   const { data: perfil, error: perfilError } = await supabaseClient.from('usuarios').select('rol, nombre').eq('auth_id', data.user.id).maybeSingle();
@@ -611,6 +620,8 @@ if(perfilError || !perfil || (perfil.rol !== 'admin' && perfil.rol !== 'administ
   document.getElementById('app').classList.remove('d-none');
   initApp();
 });
+document.getElementById('login-email').addEventListener('input', function(){ markInvalid('login-email', false); });
+document.getElementById('login-password').addEventListener('input', function(){ markInvalid('login-password', false); });
 function escapeHtml(str){
   const d = document.createElement('div');
   d.textContent = str === null || str === undefined ? '' : String(str);

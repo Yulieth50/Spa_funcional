@@ -194,6 +194,7 @@ html{scrollbar-color:var(--rose-mid) var(--cream-deep);scroll-behavior:smooth}
 .form-input-custom{width:100%;padding:9px 13px;border:.5px solid var(--border-mid);border-radius:5px;font-size:13px;font-family:'DM Sans',sans-serif;background:var(--warm-white);color:var(--text);transition:border-color .2s}
 .form-input-custom:focus{outline:none;border-color:var(--rose)}
 .form-input-custom.is-invalid-field{border-color:#D64545!important;background:#FCEBEB}
+.form-check-input.is-invalid-field{outline:2px solid #D64545;outline-offset:2px}
 .confirm-card{border:.5px solid var(--border-mid);border-radius:6px;padding:1.3rem}
 .confirm-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:.5px solid var(--border);font-size:13px}
 .confirm-row:last-child{border-bottom:none}
@@ -820,6 +821,7 @@ section[id]{scroll-margin-top:76px}
         <label class="form-check-label" for="reg-acepta-datos" style="font-size:12px;color:var(--text-soft)">
           He leído y acepto la <a href="#" onclick="event.preventDefault();openBsModal('privacyModal')" style="color:var(--rose-dark)">Política de tratamiento de datos personales</a>.
         </label>
+        <div class="field-error d-none" id="reg-acepta-error">Debes aceptar la Política de tratamiento de datos personales.</div>
       </div>
       <button class="btn-next-step w-100 mb-2" onclick="doRegister()">Crear cuenta</button>
       <div class="text-center" style="font-size:12px;color:var(--text-soft)">¿Ya tienes cuenta? <a href="#" style="color:var(--rose-dark);text-decoration:none" onclick="swapToLogin()">Inicia sesión</a></div>
@@ -1774,10 +1776,18 @@ function markInvalid(id, invalid, msg){
     host.insertAdjacentElement('afterend', d);
   }
 }
-['reg-name','reg-lname','reg-email','reg-tel','reg-pass','b-nombre','b-email','b-tel'].forEach(function(id){
+['reg-name','reg-lname','reg-email','reg-tel','reg-pass','b-nombre','b-email','b-tel','login-email','login-pass'].forEach(function(id){
   const el = document.getElementById(id);
   if(el) el.addEventListener('input', function(){ markInvalid(id,false); });
 });
+const regAceptaCheck = document.getElementById('reg-acepta-datos');
+if(regAceptaCheck){
+  regAceptaCheck.addEventListener('change', function(){
+    regAceptaCheck.classList.remove('is-invalid-field');
+    const error = document.getElementById('reg-acepta-error');
+    if(error) error.classList.add('d-none');
+  });
+}
 
 async function doLogin(){
   const email = document.getElementById('login-email').value.trim().toLowerCase();
@@ -1787,8 +1797,13 @@ async function doLogin(){
   if(err) err.classList.add('d-none');
   if(ok) ok.classList.add('d-none');
 
+  markInvalid('login-email', false);
+  markInvalid('login-pass', false);
+
   if(!email || !pass){
-    if(err){ err.textContent = 'Escribe tu correo y contraseña.'; err.classList.remove('d-none'); }
+    if(!email) markInvalid('login-email', true, 'Escribe tu correo.');
+    if(!pass) markInvalid('login-pass', true, 'Escribe tu contraseña.');
+    if(err){ err.textContent = 'Completa tu correo y contraseña para iniciar sesión.'; err.classList.remove('d-none'); }
     return;
   }
 
@@ -2053,21 +2068,35 @@ async function doRegister(){
   const tel = document.getElementById('reg-tel').value.trim();
   const pass = document.getElementById('reg-pass').value;
 
-  ['reg-name','reg-email','reg-tel','reg-pass'].forEach(function(id){ markInvalid(id,false); });
+  const campos = ['reg-name','reg-lname','reg-email','reg-tel','reg-pass'];
+  campos.forEach(function(id){ markInvalid(id,false); });
+  const acepta = document.getElementById('reg-acepta-datos');
+  const aceptaError = document.getElementById('reg-acepta-error');
+  acepta.classList.remove('is-invalid-field');
+  if(aceptaError) aceptaError.classList.add('d-none');
 
-  // Validaciones (cada error aparece junto a su campo)
+  // Todos los campos son obligatorios
   let falta = false;
   if(!name){ markInvalid('reg-name', true, 'Escribe tu nombre.'); falta = true; }
+  if(!lname){ markInvalid('reg-lname', true, 'Escribe tu apellido.'); falta = true; }
   if(!email){ markInvalid('reg-email', true, 'Escribe tu correo.'); falta = true; }
+  if(!tel){ markInvalid('reg-tel', true, 'Escribe tu número de WhatsApp.'); falta = true; }
   if(!pass){ markInvalid('reg-pass', true, 'Crea una contraseña.'); falta = true; }
-  if(falta) return;
+  if(!acepta.checked){
+    acepta.classList.add('is-invalid-field');
+    if(aceptaError) aceptaError.classList.remove('d-none');
+  }
+  if(falta){
+    showToast('Completa todos los campos para crear tu cuenta.');
+    return;
+  }
 
   if(!isValidEmail(email)){
     markInvalid('reg-email', true, 'Ingresa un correo válido, por ejemplo nombre@gmail.com.');
     return;
   }
 
-  if(tel && !isValidPhone(tel)){
+  if(!isValidPhone(tel)){
     markInvalid('reg-tel', true, 'Escribe solo dígitos, por ejemplo 3217464430.');
     return;
   }
@@ -2077,7 +2106,9 @@ async function doRegister(){
     return;
   }
 
-  if(!document.getElementById('reg-acepta-datos').checked){
+  if(!acepta.checked){
+    acepta.classList.add('is-invalid-field');
+    if(aceptaError) aceptaError.classList.remove('d-none');
     showToast('Debes aceptar la Política de tratamiento de datos personales para crear tu cuenta.');
     return;
   }
