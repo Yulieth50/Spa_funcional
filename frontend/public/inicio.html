@@ -1652,7 +1652,7 @@ function doCheckout(){
 // La tabla clientes usa "email" para el correo
 async function buscarClientePorCorreo(correo){
   for(const col of ['email']){
-    const { data, error } = await supabaseClient.from('clientes').select('id').eq(col, correo).limit(1);
+    const { data, error } = await supabaseClient.from('clientes').select('id').ilike(col, String(correo || '').trim()).limit(1);
     if(!error && data && data[0]) return { data: data[0], error: null };
   }
   return { data: null, error: null };
@@ -1667,6 +1667,55 @@ async function crearClienteConCorreo(nombre, correo, telefono){
     ultimo = error;
   }
   return { data: null, error: ultimo };
+}
+
+// Deja lista la ficha de la clienta aunque la cuenta se haya creado antes de que
+// existiera la tabla "usuarios" (casos de cuentas antiguas o confirmación por correo).
+async function asegurarPerfilCliente(user, email, nombre, telefono){
+  if(!user || !email) return null;
+  let perfil = null;
+  const { data: porAuth } = await supabaseClient
+    .from('usuarios')
+    .select('rol, nombre, email')
+    .eq('auth_id', user.id)
+    .maybeSingle();
+  perfil = porAuth || null;
+
+  if(!perfil){
+    const { data: porEmail } = await supabaseClient
+      .from('usuarios')
+      .select('rol, nombre, email')
+      .ilike('email', email)
+      .limit(1)
+      .maybeSingle();
+    perfil = porEmail || null;
+  }
+
+  if(!perfil){
+    const fila = {
+      auth_id: user.id,
+      nombre: nombre || (user.user_metadata && user.user_metadata.nombre) || email.split('@')[0],
+      email: email,
+      rol: 'cliente'
+    };
+    const { data: creado, error } = await supabaseClient
+      .from('usuarios')
+      .insert(fila)
+      .select('rol, nombre, email')
+      .single();
+    if(error && error.code !== '23505'){
+      console.error('No se pudo crear el perfil en usuarios:', error);
+      return null;
+    }
+    perfil = creado || fila;
+  }
+
+  const rol = String(perfil.rol || '').toLowerCase().trim();
+  if(rol === 'cliente' || rol === 'clienta'){
+    const nombreCliente = perfil.nombre || nombre || email.split('@')[0];
+    await getOrCreateClienteId(nombreCliente, email, telefono || null);
+  }
+  return perfil;
 }
 
 // ── TOAST ──
@@ -1746,28 +1795,24 @@ async function doLogin(){
   const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
 
   if(error || !data.user){
-    if(err){ err.textContent = 'Correo o contraseña incorrectos.'; err.classList.remove('d-none'); }
+    const detalle = String(error?.message || '').toLowerCase();
+    const mensaje = detalle.includes('email not confirmed')
+      ? 'Tu cuenta aún no está confirmada. Revisa el correo de confirmación o pide ayuda por WhatsApp.'
+      : detalle.includes('rate limit')
+        ? 'Demasiados intentos. Espera un momento y vuelve a intentarlo.'
+        : 'Correo o contraseña incorrectos.';
+    if(err){ err.textContent = mensaje; err.classList.remove('d-none'); }
     return;
   }
 
-const { data: perfil } = await supabaseClient
-  .from('usuarios')
-  .select('rol, nombre, email')
-  .eq('auth_id', data.user.id)
-  .maybeSingle();
+let perfilFinal = await asegurarPerfilCliente(
+  data.user,
+  email,
+  data.user.user_metadata?.nombre || data.user.user_metadata?.name || '',
+  data.user.user_metadata?.telefono || null
+);
 
-// Si no lo encontró por auth_id, buscar por email
-let perfilFinal = perfil;
-if(!perfilFinal){
-  const { data: porEmail } = await supabaseClient
-    .from('usuarios')
-    .select('rol, nombre, email')
-    .eq('email', email)
-    .maybeSingle();
-  perfilFinal = porEmail;
-}
-
-let rol = (perfilFinal?.rol || '').toLowerCase().trim();
+let rol = String(perfilFinal?.rol || '').toLowerCase().trim();
 
 // Si eligió Trabajadora pero no tiene perfil, NO mandarla como clienta
 if(!rol && currentRole === 'trabajadora'){
@@ -1776,6 +1821,10 @@ if(!rol && currentRole === 'trabajadora'){
   return;
 }
 if(!rol) rol = 'clienta';
+if(rol === 'cliente' || rol === 'clienta'){
+  USERS.clienta.email = email;
+  if(perfilFinal?.nombre) clientProfile.name = perfilFinal.nombre;
+}
   if(ok) ok.classList.remove('d-none');
   setTimeout(()=>{
     closeBsModal('loginModal');
@@ -1885,6 +1934,24 @@ const EQUIPO_RESPALDO = [
 ];
 // Perfiles que no se muestran en la sección pública del equipo (por ejemplo, la administradora)
 const EQUIPO_OCULTO = [];
+
+// La base guarda el estado como "activo"/"activa" (minúscula) y los turnos pueden venir
+// con el día como número o como nombre. Normalizamos aquí para que el sitio funcione igual
+// sin importar cómo se hayan creado los registros desde el panel de administración.
+function normalizarDiaSemana(dia){
+  if(dia === null || dia === undefined || dia === '') return null;
+  const numero = Number(dia);
+  if(Number.isInteger(numero) && numero >= 0 && numero <= 6) return numero;
+  const clave = String(dia).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const dias = { domingo:0, lunes:1, martes:2, miercoles:3, jueves:4, viernes:5, sabado:6 };
+  return Object.prototype.hasOwnProperty.call(dias, clave) ? dias[clave] : null;
+}
+function empleadoEstaActivo(empleado){
+  if(!empleado) return false;
+  if(empleado.activo === false) return false;
+  const estado = String(empleado.estado || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return !estado || estado === 'activo' || estado === 'activa';
+}
 // Fotos de las estilistas (carpeta img/Trabajadoras-Perfil/). Quien no tenga foto aquí muestra un círculo con sus iniciales.
 // Para agregar la de Juliana: súbela a esa carpeta y añade la línea  'Juliana Garcia': 'img/Trabajadoras-Perfil/Juliana.png',
 const FOTOS_EQUIPO = {
@@ -1932,10 +1999,10 @@ async function agendarCon(nombre){
 async function cargarEquipo(){
   renderEquipo(EQUIPO_RESPALDO);
   try{
-    const { data: rows, error } = await supabaseClient.from('empleados').select('id, nombre, especialidad, estado').order('nombre');
+    const { data: rows, error } = await supabaseClient.from('empleados').select('id, nombre, especialidad, estado, activo').order('nombre');
     if(error || !rows) return;
     await ensureHorariosCargados(); // turnos creados por la administradora
-    const activos = rows.filter(function(r){ return (!r.estado || r.estado==='Activa') && EQUIPO_OCULTO.indexOf(r.nombre)===-1; });
+    const activos = rows.filter(function(r){ return empleadoEstaActivo(r) && EQUIPO_OCULTO.indexOf(r.nombre)===-1; });
     if(activos.length) renderEquipo(activos);
   }catch(e){ console.error('Supabase (equipo):', e); }
 }
@@ -1982,7 +2049,7 @@ function swapToLogin(){closeBsModal('registerModal');setTimeout(()=>openBsModal(
 async function doRegister(){
   const name = document.getElementById('reg-name').value.trim();
   const lname = document.getElementById('reg-lname').value.trim();
-  const email = document.getElementById('reg-email').value.trim();
+  const email = document.getElementById('reg-email').value.trim().toLowerCase();
   const tel = document.getElementById('reg-tel').value.trim();
   const pass = document.getElementById('reg-pass').value;
 
@@ -2044,7 +2111,13 @@ async function doRegister(){
     return;
   }
 
-  // Supabase tiene activada la confirmación por correo.
+  // Supabase devuelve un usuario sin identidades cuando el correo ya estaba registrado.
+  if(data.user && !data.session && Array.isArray(data.user.identities) && data.user.identities.length === 0){
+    showToast('Ya existe una cuenta con ese correo. Inicia sesión o recupera tu contraseña.');
+    return;
+  }
+
+  // Supabase puede tener activada la confirmación por correo.
   // Si no existe sesión, NO intentamos insertar todavía
   // en usuarios ni clientes porque el usuario aún no está autenticado.
   if(data.user && !data.session){
@@ -2074,31 +2147,19 @@ async function doRegister(){
   // y Supabase entrega una sesión inmediatamente.
   if(data.user && data.session){
 
-    // Crear registro en usuarios
-    const { error: usuarioError } = await supabaseClient
-      .from('usuarios')
-      .insert({
-        auth_id: data.user.id,
-        nombre: nombreCompleto,
-        email: email,
-        rol: 'cliente'
-      });
-
-    if(usuarioError){
-      console.error('Error creando usuario:', usuarioError);
+    // Crea (o completa) la ficha en usuarios y clientes. Si algo falla, la
+    // próxima vez que inicie sesión se volverá a intentar automáticamente.
+    const perfilCreado = await asegurarPerfilCliente(data.user, email, nombreCompleto, tel || null);
+    if(!perfilCreado){
+      showToast('La cuenta se creó, pero no pudimos guardar tu perfil. Inicia sesión para completarlo.');
     }
-
-    // Crear registro en clientes
-    await getOrCreateClienteId(
-      nombreCompleto,
-      email,
-      tel || null
-    );
 
     USERS.clienta = {
       email: email,
       pass: pass
     };
+    clientProfile.name = nombreCompleto;
+    clientProfile.tel = tel;
 
     const s = document.getElementById('reg-success');
 
@@ -2258,8 +2319,8 @@ async function requireLoginToBook(){
 }
 async function openBookingModal(suppressHint){
   if(!(await requireLoginToBook())) return false;
+  await loadEstilistasOptions();
   openBsModal('modalAgendar');
-  loadEstilistasOptions();
   const hint = document.getElementById('frequent-service-hint');
   if(suppressHint){
     if(hint) hint.classList.add('d-none');
@@ -2270,13 +2331,16 @@ async function openBookingModal(suppressHint){
 }
 
 let estilistasCargadas = false;
+let estilistasCargando = null;
 async function loadEstilistasOptions(){
   if(estilistasCargadas) return;
+  if(estilistasCargando) return estilistasCargando;
+  estilistasCargando = (async () => {
   try{
-    const { data: rows, error } = await supabaseClient.from('empleados').select('id, nombre, estado').order('nombre');
+    const { data: rows, error } = await supabaseClient.from('empleados').select('id, nombre, estado, activo').order('nombre');
     if(error){ console.error('Error cargando opciones de estilista:', error); return; }
     if(!rows || rows.length === 0) return; // se conserva la lista fija de respaldo del HTML
-    const activos = rows.filter(r => !r.estado || r.estado === 'Activa');
+    const activos = rows.filter(empleadoEstaActivo);
     if(!activos.length) return;
     const sel = document.getElementById('estilista-sel');
     const prev = sel.value;
@@ -2285,6 +2349,8 @@ async function loadEstilistasOptions(){
     sel.value = [...sel.options].some(o=>o.value===prev) ? prev : 'Sin preferencia';
     estilistasCargadas = true;
   }catch(e){ console.error('Supabase (empleados, opciones de estilista):', e); }
+  })();
+  try{ await estilistasCargando; } finally { estilistasCargando = null; }
 }
 
 /* ---------------- precios/promos reales sobre la grilla de servicios de la landing ---------------- */
@@ -2530,14 +2596,20 @@ async function ensureHorariosCargados(){
     const { data: rows, error } = await supabaseClient.from('horarios_negocio').select('*');
     if(!error && rows && rows.length){
       horarioNegocioCache = {};
-      rows.forEach(r => { horarioNegocioCache[r.dia_semana] = r.activo ? [String(r.hora_apertura).slice(0,5), String(r.hora_cierre).slice(0,5)] : null; });
+      rows.forEach(r => {
+        const dia = normalizarDiaSemana(r.dia_semana);
+        if(dia === null) return;
+        horarioNegocioCache[dia] = r.activo ? [String(r.hora_apertura).slice(0,5), String(r.hora_cierre).slice(0,5)] : null;
+      });
     } else {
       horarioNegocioCache = DEFAULT_HORARIO_NEGOCIO;
     }
   }catch(e){ console.error('Supabase (horarios_negocio):', e); horarioNegocioCache = DEFAULT_HORARIO_NEGOCIO; }
   try{
     const { data: rows, error } = await supabaseClient.from('turnos_empleadas').select('*');
-    turnosCache = (!error && rows) ? rows : [];
+    turnosCache = (!error && rows) ? rows.map(function(t){
+      return Object.assign({}, t, { dia_semana: normalizarDiaSemana(t.dia_semana) });
+    }) : [];
   }catch(e){ console.error('Supabase (turnos_empleadas):', e); turnosCache = []; }
 }
 function minsToHHMM(mins){ const h=Math.floor(mins/60), m=mins%60; return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`; }
@@ -2567,7 +2639,7 @@ async function renderTimeSlotsForSelectedDate(){
   if(estilistaSel && estilistaSel !== 'Sin preferencia'){
     empleadoId = await getEmpleadoId(estilistaSel);
     if(empleadoId){
-      const turno = turnosCache.find(t => t.empleado_id === empleadoId && t.dia_semana === diaSemana && t.activo);
+      const turno = turnosCache.find(t => String(t.empleado_id) === String(empleadoId) && normalizarDiaSemana(t.dia_semana) === diaSemana && t.activo !== false);
       if(!turno){
         grid.innerHTML = `<p style="font-size:12.5px;color:var(--text-soft);margin:0 0 6px">${escapeHtml(estilistaSel)} no tiene turno asignado los ${DIAS_SEMANA_BOOK[diaSemana].toLowerCase()}s. Elige otra fecha o estilista.</p>${botonListaEspera()}`;
         return;
@@ -2586,13 +2658,13 @@ async function renderTimeSlotsForSelectedDate(){
   let empleadosDelDia = [];
   try{
     if(empleadoId){
-      const { data: citasRows, error } = await supabaseClient.from('citas_disponibilidad')
+      const { data: citasRows, error } = await supabaseClient.from('citas')
         .select('hora').eq('fecha', bState.dateISO).eq('empleado_id', empleadoId).neq('estado','Cancelada');
       if(!error && citasRows) citasRows.forEach(c => ocupadas.add(String(c.hora).slice(0,5)));
     } else {
       empleadosDelDia = turnosCache.filter(t => t.dia_semana === diaSemana && t.activo).map(t => t.empleado_id);
       if(empleadosDelDia.length > 0){
-        const { data: citasRows, error } = await supabaseClient.from('citas_disponibilidad')
+        const { data: citasRows, error } = await supabaseClient.from('citas')
           .select('hora, empleado_id').eq('fecha', bState.dateISO).neq('estado','Cancelada')
           .in('empleado_id', empleadosDelDia);
         if(!error && citasRows){
@@ -2610,7 +2682,8 @@ async function renderTimeSlotsForSelectedDate(){
   }catch(e){ console.error('Supabase (citas, disponibilidad):', e); }
 
   const now = new Date();
-  const isToday = bState.dateISO === now.toISOString().slice(0,10);
+  const hoyLocal = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const isToday = bState.dateISO === hoyLocal;
   const nowMins = now.getHours()*60 + now.getMinutes();
 
   let html = '';
@@ -2804,12 +2877,12 @@ async function asignarEstilistaDisponible(fechaISO, horaISO){
     const diaSemana = new Date(fechaISO+'T00:00:00').getDay();
     const horaCorta = String(horaISO).slice(0,5);
     const candidatos = turnosCache
-      .filter(t => t.dia_semana === diaSemana && t.activo
+      .filter(t => normalizarDiaSemana(t.dia_semana) === diaSemana && t.activo !== false
         && horaCorta >= String(t.hora_inicio).slice(0,5) && horaCorta < String(t.hora_fin).slice(0,5))
       .map(t => t.empleado_id);
     if(candidatos.length === 0) return null;
 
-    const { data: ocupadas, error } = await supabaseClient.from('citas_disponibilidad')
+    const { data: ocupadas, error } = await supabaseClient.from('citas')
       .select('empleado_id').eq('fecha', fechaISO).eq('hora', horaISO)
       .neq('estado', 'Cancelada').in('empleado_id', candidatos);
     if(error){ console.error('Supabase (asignación automática de estilista):', error); return candidatos[0]; }
@@ -3469,8 +3542,14 @@ async function restaurarSesionCliente(){
   try{
     const { data: { session } } = await supabaseClient.auth.getSession();
     if(!session) return; // nadie ha iniciado sesión, se deja la web como visitante
-    const { data: perfil } = await supabaseClient.from('usuarios').select('rol, nombre').eq('auth_id', session.user.id).maybeSingle();
-    if(!perfil || perfil.rol !== 'cliente') return; // sesión de trabajadora/admin no aplica en esta página
+    const perfil = await asegurarPerfilCliente(
+      session.user,
+      session.user.email,
+      session.user.user_metadata?.nombre || session.user.user_metadata?.name || '',
+      session.user.user_metadata?.telefono || null
+    );
+    const rol = String(perfil?.rol || '').toLowerCase().trim();
+    if(!perfil || (rol !== 'cliente' && rol !== 'clienta')) return; // sesión de trabajadora/admin no aplica en esta página
 
     USERS.clienta.email = session.user.email;
     if(perfil.nombre) clientProfile.name = perfil.nombre;

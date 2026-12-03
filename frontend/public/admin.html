@@ -658,6 +658,15 @@ const data = {
   }
 };
 const DIAS_SEMANA = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+// La tabla puede devolver el día como número o como nombre. Lo unificamos a 0-6.
+function normalizarDiaSemanaAdmin(dia){
+  if(dia === null || dia === undefined || dia === '') return null;
+  const numero = Number(dia);
+  if(Number.isInteger(numero) && numero >= 0 && numero <= 6) return numero;
+  const clave = String(dia).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const dias = { domingo:0, lunes:1, martes:2, miercoles:3, jueves:4, viernes:5, sabado:6 };
+  return Object.prototype.hasOwnProperty.call(dias, clave) ? dias[clave] : null;
+}
 
 function formatCitaTimeDisplay(fecha, hora){
   if(!hora) return fecha || '';
@@ -922,10 +931,13 @@ async function loadHorariosFromSupabase(){
     const { data: rows, error } = await supabaseClient.from('horarios_negocio').select('*').order('dia_semana');
     if(error){ console.error('Error cargando horarios_negocio (¿existe la tabla? ver horarios_turnos.sql):', error); return; }
     if(!rows || rows.length === 0) return;
-    data.horarioNegocio = rows.map(r => ({
-      dbId: r.id, dia: r.dia_semana, label: DIAS_SEMANA[r.dia_semana],
-      apertura: toHHMM(r.hora_apertura), cierre: toHHMM(r.hora_cierre), activo: !!r.activo
-    }));
+    data.horarioNegocio = rows.map(r => {
+      const dia = normalizarDiaSemanaAdmin(r.dia_semana);
+      return {
+        dbId: r.id, dia, label: DIAS_SEMANA[dia],
+        apertura: toHHMM(r.hora_apertura), cierre: toHHMM(r.hora_cierre), activo: !!r.activo
+      };
+    }).filter(h => h.dia !== null);
     if(['horarios','empleadas'].includes(state.active)) renderPage(state.active);
   }catch(e){ console.error('Supabase (horarios_negocio):', e); }
 }
@@ -934,9 +946,9 @@ async function loadTurnosFromSupabase(){
     const { data: rows, error } = await supabaseClient.from('turnos_empleadas').select('*').order('dia_semana');
     if(error){ console.error('Error cargando turnos_empleadas (¿existe la tabla? ver horarios_turnos.sql):', error); return; }
     data.turnos = (rows||[]).map(r => ({
-      dbId: r.id, empleadoId: r.empleado_id, dia: r.dia_semana,
+      dbId: r.id, empleadoId: r.empleado_id, dia: normalizarDiaSemanaAdmin(r.dia_semana),
       inicio: toHHMM(r.hora_inicio), fin: toHHMM(r.hora_fin), activo: !!r.activo
-    }));
+    })).filter(t => t.dia !== null);
     if(['horarios','empleadas'].includes(state.active)) renderPage(state.active);
   }catch(e){ console.error('Supabase (turnos_empleadas):', e); }
 }
@@ -962,7 +974,9 @@ function getTurno(empleadoId, dia){
 function normId(v){ return /^\d+$/.test(String(v)) ? Number(v) : v; }
 // Guarda el turno de un día. Devuelve true si quedó guardado.
 async function guardarTurno(empleadoId, dia, inicio, fin, activo, silencioso){
-  const payload = { empleado_id: empleadoId, dia_semana: dia, hora_inicio: activo ? inicio || null : null, hora_fin: activo ? fin || null : null, activo };
+  // Guardamos el nombre del día: la tabla lo conserva y evita el desfase que
+  // produce guardar 0-6 cuando la base interpreta 0 como lunes.
+  const payload = { empleado_id: empleadoId, dia_semana: DIAS_SEMANA[dia] || dia, hora_inicio: activo ? inicio || null : null, hora_fin: activo ? fin || null : null, activo };
   const existing = getTurno(empleadoId, dia);
   try{
     if(existing && existing.dbId){

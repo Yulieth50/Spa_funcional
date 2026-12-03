@@ -687,6 +687,8 @@ async function cargarPerfilEmpleada(){
     if(emp){
       miEmpleadoId = emp.id;
       miEmpleadoRol = emp.especialidad || '';
+      window.idEmpleadaActual = emp.id;
+      window.nombreEmpleadaActual = emp.nombre;
     }
     const initials = (nombre||'?').split(' ').map(n=>n[0]).slice(0,2).join('').toUpperCase();
     document.getElementById('page-title').textContent = `¡Hola, ${nombre.split(' ')[0]}! 👋`;
@@ -839,8 +841,8 @@ async function loadMiTurnoFromSupabase(){
 
     console.log("Mi turno cargado:", miTurno);
 
-    if(typeof state !== 'undefined' && state.activo === 'dashboard' && typeof renderPage === 'function') renderPage('dashboard');
-    if(['horario','perfil'].includes(state.activo)) renderPage(state.activo);
+    if(typeof state !== 'undefined' && state.active === 'dashboard' && typeof renderPage === 'function') renderPage('dashboard');
+    if(typeof state !== 'undefined' && ['horario','perfil'].includes(state.active)) renderPage(state.active);
   }catch(e){ console.error('Supabase (turnos_empleadas):', e); }
 }
 // Turno semanal que creó la administradora (se usa en "Mi Horario" y en "Perfil")
@@ -1704,13 +1706,20 @@ if (!nombreEmpleada) {
 }
 
 if (nombreEmpleada) {
-  // 4. Busca su id real en empleados por nombre
-  const primerNombre = nombreEmpleada.split(" ")[0];
-  const { data: empleada } = await supabaseClient
-    .from('empleados')
-    .select('id, nombre')
-    .ilike('nombre', `%${primerNombre}%`)
-    .maybeSingle();
+  // 4. Busca su id real en empleados por nombre. Primero intenta el nombre
+  // completo y, si no hay coincidencia exacta, usa el primer nombre SOLO si
+  // identifica a una única empleada (evita confundir a Laura con Laura Gomez).
+  const normalizar = x => String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const nombreNorm = normalizar(nombreEmpleada);
+  const primerNombre = String(nombreEmpleada).trim().split(/\s+/)[0];
+  const { data: todasEmpleadas } = await supabaseClient
+    .from('empleados').select('id, nombre');
+
+  let empleada = (todasEmpleadas||[]).find(e => normalizar(e.nombre) === nombreNorm) || null;
+  if (!empleada && primerNombre) {
+    const porPrimerNombre = (todasEmpleadas||[]).filter(e => normalizar(e.nombre).split(' ')[0] === normalizar(primerNombre));
+    if (porPrimerNombre.length === 1) empleada = porPrimerNombre[0];
+  }
 
   if (empleada) {
     rolFinal = 'empleada';
