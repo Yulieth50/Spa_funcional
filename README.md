@@ -26,6 +26,18 @@ Abre `http://127.0.0.1:5173/inicio.html`.
 | Administración | `http://127.0.0.1:5173/admin.html` |
 | Trabajadoras | `http://127.0.0.1:5173/trabajadora.html` |
 
+### Accesos de prueba
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Administradora | `Lilistilo@admin.com` | `liliana1234` |
+| Trabajadora — Laura Gomez | `laura.gomez@lilistilo.com` | `TrabajoLili2026!` |
+| Trabajadora — Ana Torres | `ana.torres@lilistilo.com` | `TrabajoLili2026!` |
+| Trabajadora — Camila Diaz | `camila.diaz@lilistilo.com` | `TrabajoLili2026!` |
+| Trabajadora — Andrea Morales | `andrea.morales@lilistilo.com` | `TrabajoLili2026!` |
+
+Cada trabajadora tiene turnos de lunes a sábado (10:30 AM – 8:00 PM), por lo que aparece en el selector de estilista al agendar. Las citas que elige la clienta se guardan con el `empleado_id` seleccionado y aparecen en el panel de esa trabajadora y en el panel de administración.
+
 ### Migración React + FastAPI
 
 Para ejecutar la SPA de la migración:
