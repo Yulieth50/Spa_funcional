@@ -122,7 +122,8 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     console.error('Webhook Wompi:', e);
-    return new Response(JSON.stringify({ ok: false, error: 'Evento inválido' }), {
+    const msg = e instanceof Error ? e.message : String(e);
+    return new Response(JSON.stringify({ ok: false, error: 'Evento inválido', detail: msg }), {
       status: 400,
       headers: { 'Content-Type': 'application/json' },
     });
