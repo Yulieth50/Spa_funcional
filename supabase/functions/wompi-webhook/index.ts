@@ -18,7 +18,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const encoder = new TextEncoder();
 
 async function sha256Hex(text: string): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA256', encoder.encode(text));
+  const hash = await crypto.subtle.digest('SHA-256', encoder.encode(text));
   return Array.from(new Uint8Array(hash))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
@@ -122,8 +122,7 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     console.error('Webhook Wompi:', e);
-    const msg = e instanceof Error ? e.message : String(e);
-    return new Response(JSON.stringify({ ok: false, error: 'Evento inválido', detail: msg }), {
+    return new Response(JSON.stringify({ ok: false, error: 'Evento inválido' }), {
       status: 400,
       headers: { 'Content-Type': 'application/json' },
     });
