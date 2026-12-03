@@ -1,21 +1,132 @@
 # Modelos de datos — Spa Lili Stilo
 
-> Generado desde la BD real (`public`, proyecto `balohzjwgempafuengzs`) el 2026-12-03.  
-> Las relaciones marcadas como **FK (inferida)** se deducen por nombres de columna (`*_id`); en la BD algunas no están declaradas como `FOREIGN KEY` formal.
+> Generado desde la BD real (`public`, proyecto `balohzjwgempafuengzs`) el 2026-12-03.
+>
+> **Diferencia:** el **modelo E-R** es conceptual (entidades, atributos, relaciones, cardinalidad). El **modelo relacional** es su implementación lógica/física (tablas, columnas, claves primarias y foráneas).
 
-## 1) Modelo Entidad-Relación (conceptual)
+## 1) Modelo Entidad-Relación (E-R) — conceptual
+
+> Nivel conceptual: representa **entidades**, **atributos** y **relaciones** con cardinalidad. No define tablas físicas, tipos SQL ni claves foráneas.
+
+```mermaid
+erDiagram
+    CLIENTE {
+        string nombre
+        string telefono
+        string email
+        string estado
+        string foto
+    }
+    EMPLEADO {
+        string nombre
+        string cargo
+        string especialidad
+        string telefono
+        boolean activo
+    }
+    SERVICIO {
+        string nombre
+        string descripcion
+        decimal precio
+        int duracion_minutos
+        string categoria
+        boolean activo
+    }
+    PRODUCTO {
+        string nombre
+        decimal precio
+        string categoria
+        int stock
+        boolean activo
+    }
+    CITA {
+        date fecha
+        string hora
+        string estado
+        string estado_pago
+        decimal monto_pago
+    }
+    RESENA {
+        string nombre_autor
+        string comentario
+        int calificacion
+        date fecha
+    }
+    VENTA {
+        decimal total
+        string metodo_pago
+        string estado
+        string estado_pago
+        string referencia_pago
+        string estado_envio
+        date fecha
+    }
+    DETALLE_VENTA {
+        string item
+        int cantidad
+        decimal precio_unitario
+    }
+    TURNO {
+        string dia_semana
+        date fecha
+        string hora_inicio
+        string hora_fin
+        boolean activo
+    }
+    LISTA_ESPERA {
+        date fecha_solicitada
+        string nombre
+        string telefono
+    }
+    HORARIO_NEGOCIO {
+        string dia_semana
+        string hora_apertura
+        string hora_cierre
+        boolean activo
+    }
+    CONFIGURACION_NEGOCIO {
+        string nombre_negocio
+        string telefono
+        string direccion
+        boolean wompi_activo
+        boolean anticipo_activo
+    }
+    USUARIO {
+        string nombre
+        string email
+        string rol
+    }
+
+    CLIENTE ||--o{ CITA : "agenda"
+    EMPLEADO ||--o{ CITA : "atiende"
+    SERVICIO ||--o{ CITA : "es reservado en"
+    CLIENTE ||--o{ RESENA : "escribe"
+    EMPLEADO ||--o{ RESENA : "recibe"
+    CLIENTE ||--o{ VENTA : "realiza"
+    EMPLEADO ||--o{ VENTA : "registra"
+    VENTA ||--|{ DETALLE_VENTA : "contiene"
+    SERVICIO ||--o{ DETALLE_VENTA : "puede incluir"
+    PRODUCTO ||--o{ DETALLE_VENTA : "puede incluir"
+    EMPLEADO ||--o{ TURNO : "tiene"
+    CLIENTE ||--o{ LISTA_ESPERA : "se inscribe en"
+    EMPLEADO ||--o{ LISTA_ESPERA : "es solicitada para"
+    SERVICIO ||--o{ LISTA_ESPERA : "es solicitado"
+```
+
+## 2) Modelo Relacional (diagrama)
+
+Muestra tablas, claves primarias (**PK**), claves foráneas inferidas (**FK**) y cardinalidades. El detalle completo de columnas/defaults está en `supabase/schema_completo.sql`.
 
 ```mermaid
 erDiagram
     USUARIOS {
         uuid id PK
-        uuid auth_id
+        uuid auth_id FK
         text nombre
         text email
         text rol
         timestamptz created_at
     }
-
     CLIENTES {
         bigint id PK
         text nombre
@@ -25,155 +136,88 @@ erDiagram
         text foto
         timestamptz created_at
     }
-
     EMPLEADOS {
         bigint id PK
         text nombre
         text cargo
-        text telefono
-        text imagen
         text especialidad
+        text imagen
         boolean activo
-        text estado
     }
-
     SERVICIOS {
         bigint id PK
         text nombre
-        text descripcion
         integer precio
-        text duracion
-        text imagen
+        integer duracion_minutos
         text categoria
         boolean activo
-        integer duracion_minutos
     }
-
     PRODUCTOS {
         bigint id PK
         text nombre
         integer precio
-        text imagen
-        text categoria
         integer stock
-        boolean activo
         integer stock_minimo
-        timestamptz created_at
+        boolean activo
     }
-
     CITAS {
         bigint id PK
         bigint cliente_id FK
         bigint empleado_id FK
         bigint servicio_id FK
-        text nombre
-        text telefono
-        text email
-        text servicio
         date fecha
         text hora
         text estado
         text pago_estado
         text pago_referencia
         numeric pago_monto
-        text pago_wompi_id
-        timestamptz created_at
     }
-
-    CITAS_HISTORIAL_CLIENTES {
-        bigint id PK
-        bigint cita_id FK
-        uuid cliente_id
-        bigint servicio_id FK
-        uuid trabajadora_id
-        text cliente_nombre
-        text cliente_email
-        text cliente_telefono
-        text trabajadora_nombre
-        text servicio_nombre
-        date fecha
-        text hora
-        text estado
-        numeric precio
-        text notas
-        timestamptz created_at
-    }
-
     RESENAS {
         bigint id PK
         bigint cliente_id FK
         bigint empleado_id FK
-        text nombre
-        text comentario
         integer calificacion
+        text comentario
         timestamp created_at
-        timestamp creado_en
     }
-
     VENTAS {
         bigint id PK
         bigint cliente_id FK
         bigint empleado_id FK
         bigint servicio_id FK
         numeric total
-        text metodo_pago
         text estado
         text estado_pago
         text referencia_pago
         text wompi_id
         text estado_envio
-        text numero_guia
-        text cliente_nombre
-        text cliente_telefono
-        text cliente_email
-        text direccion
-        text cedula
-        text ciudad
-        timestamptz fecha
         timestamptz created_at
-        timestamptz creado_en
     }
-
     VENTAS_DETALLE {
         bigint id PK
         bigint venta_id FK
         bigint servicio_id FK
         bigint producto_id FK
-        text servicio_nombre
-        text producto_nombre
-        text nombre
         integer cantidad
         numeric precio_unitario
-        timestamptz created_at
     }
-
     TURNOS_EMPLEADAS {
         bigint id PK
         bigint empleado_id FK
-        bigint empleada_id FK
-        text nombre_empleada
         text dia_semana
         date fecha
         text hora_inicio
         text hora_fin
-        text hora_apertura
-        text hora_cierre
         boolean activo
-        text estado
     }
-
     LISTA_ESPERA {
         bigint id PK
         bigint cliente_id FK
         bigint empleado_id FK
         bigint servicio_id FK
-        text nombre
-        text telefono
-        text servicio
         date fecha
         timestamptz created_at
     }
-
     HORARIOS_NEGOCIO {
         bigint id PK
         text dia_semana
@@ -181,97 +225,42 @@ erDiagram
         text hora_cierre
         boolean activo
     }
-
     CONFIGURACION_NEGOCIO {
         bigint id PK
         text nombre_negocio
-        text telefono
-        text whatsapp
-        text direccion
-        text email
         boolean wompi_activo
         text wompi_modo
-        text wompi_public_key
-        text wompi_integrity_key
-        text wompi_events_key
         boolean anticipo_activo
         numeric anticipo_porcentaje
-        boolean fidelidad_activo
-        timestamptz updated_at
     }
 
-    CLIENTES ||--o{ CITAS : "agenda"
-    EMPLEADOS ||--o{ CITAS : "atiende"
-    SERVICIOS ||--o{ CITAS : "se reserva"
-    CITAS ||--o{ CITAS_HISTORIAL_CLIENTES : "genera historial"
-
-    CLIENTES ||--o{ RESENAS : "escribe"
-    EMPLEADOS ||--o{ RESENAS : "recibe"
-
-    CLIENTES ||--o{ VENTAS : "compra"
-    EMPLEADOS ||--o{ VENTAS : "registra"
-    SERVICIOS ||--o{ VENTAS : "puede incluir"
-    VENTAS ||--|{ VENTAS_DETALLE : "contiene"
-    SERVICIOS ||--o{ VENTAS_DETALLE : "detalle servicio"
-    PRODUCTOS ||--o{ VENTAS_DETALLE : "detalle producto"
-
-    EMPLEADOS ||--o{ TURNOS_EMPLEADAS : "tiene turnos"
-    CLIENTES ||--o{ LISTA_ESPERA : "espera"
-    EMPLEADOS ||--o{ LISTA_ESPERA : "asignada a"
-    SERVICIOS ||--o{ LISTA_ESPERA : "solicita"
+    CLIENTES ||--o{ CITAS : cliente_id
+    EMPLEADOS ||--o{ CITAS : empleado_id
+    SERVICIOS ||--o{ CITAS : servicio_id
+    CLIENTES ||--o{ RESENAS : cliente_id
+    EMPLEADOS ||--o{ RESENAS : empleado_id
+    CLIENTES ||--o{ VENTAS : cliente_id
+    EMPLEADOS ||--o{ VENTAS : empleado_id
+    VENTAS ||--|{ VENTAS_DETALLE : venta_id
+    SERVICIOS ||--o{ VENTAS_DETALLE : servicio_id
+    PRODUCTOS ||--o{ VENTAS_DETALLE : producto_id
+    EMPLEADOS ||--o{ TURNOS_EMPLEADAS : empleado_id
+    CLIENTES ||--o{ LISTA_ESPERA : cliente_id
+    EMPLEADOS ||--o{ LISTA_ESPERA : empleado_id
+    SERVICIOS ||--o{ LISTA_ESPERA : servicio_id
 ```
-
-## 2) Modelo Relacional (tablas, columnas y relaciones)
-
-Convención: **PK** = clave primaria, **FK** = clave foránea (inferida por el nombre/uso en la app), `?` = nullable.
-
-### Núcleo de negocio
-
-| Tabla | Columnas clave | Relaciones (inferidas) |
-|---|---|---|
-| `usuarios` | `id uuid PK`, `auth_id uuid NOT NULL`, `nombre text`, `email text`, `rol text DEFAULT 'clienta'`, `created_at timestamptz` | `auth_id` → Supabase Auth `auth.users.id` (lógica) |
-| `clientes` | `id bigint PK`, `nombre text NOT NULL`, `telefono text?`, `email text?`, `estado text DEFAULT 'activo'`, `foto text?`, `created_at timestamptz` | 1:N con `citas`, `ventas`, `resenas`, `lista_espera` |
-| `empleados` | `id bigint PK`, `nombre text`, `cargo text`, `telefono text`, `imagen text`, `especialidad text`, `activo boolean DEFAULT true`, `estado text` | 1:N con `citas`, `ventas`, `resenas`, `turnos_empleadas`, `lista_espera` |
-| `servicios` | `id bigint PK`, `nombre text NOT NULL`, `descripcion text`, `precio integer`, `duracion text`, `duracion_minutos integer DEFAULT 60`, `imagen text`, `categoria text`, `activo boolean DEFAULT true` | 1:N con `citas`, `ventas_detalle`, `lista_espera` |
-| `productos` | `id bigint PK`, `nombre text NOT NULL`, `precio integer NOT NULL`, `imagen text`, `categoria text`, `stock integer DEFAULT 10`, `stock_minimo integer DEFAULT 0`, `activo boolean DEFAULT true`, `created_at timestamptz` | 1:N con `ventas_detalle` |
-
-### Citas y atención
-
-| Tabla | Columnas clave | Relaciones (inferidas) |
-|---|---|---|
-| `citas` | `id bigint PK`, `cliente_id bigint FK?`, `empleado_id bigint FK?`, `servicio_id bigint FK?`, `nombre`, `telefono`, `email`, `servicio`, `fecha date`, `hora text`, `estado text DEFAULT 'Pendiente'`, `pago_estado text DEFAULT 'No requerido'`, `pago_referencia text?`, `pago_monto numeric DEFAULT 0`, `pago_wompi_id text?`, `created_at` | `cliente_id → clientes.id`, `empleado_id → empleados.id`, `servicio_id → servicios.id` |
-| `citas_historial_clientes` | `id bigint PK`, `cita_id bigint FK?`, `cliente_id uuid?`, `servicio_id bigint FK?`, `trabajadora_id uuid?`, `cliente_*`, `trabajadora_nombre`, `servicio_nombre`, `fecha`, `hora`, `estado`, `precio numeric`, `notas`, `created_at` | Snapshot histórico de cita; `cita_id → citas.id` (lógica) |
-| `turnos_empleadas` | `id bigint PK`, `empleado_id bigint FK?`, `empleada_id bigint FK?`, `nombre_empleada`, `dia_semana`, `fecha date`, `hora_inicio/hora_fin`, `hora_apertura/hora_cierre`, `activo boolean`, `estado text` | `empleado_id/empleada_id → empleados.id` |
-| `lista_espera` | `id bigint PK`, `cliente_id bigint FK?`, `empleado_id bigint FK?`, `servicio_id bigint FK?`, `nombre`, `telefono`, `servicio`, `fecha date`, `created_at` | `cliente_id → clientes.id`, `empleado_id → empleados.id`, `servicio_id → servicios.id` |
-
-### Ventas / pagos
-
-| Tabla | Columnas clave | Relaciones (inferidas) |
-|---|---|---|
-| `ventas` | `id bigint PK`, `cliente_id bigint FK?`, `empleado_id bigint FK?`, `servicio_id bigint FK?`, `total numeric DEFAULT 0`, `metodo_pago text`, `estado text DEFAULT 'completada'`, `estado_pago text DEFAULT 'Pendiente'`, `referencia_pago text? UNIQUE`, `wompi_id text?`, `estado_envio text DEFAULT 'Empaquetado'`, `numero_guia text?`, `cliente_*`, `direccion`, `cedula`, `ciudad`, `fecha/created_at/creado_en` | `cliente_id → clientes.id`, `empleado_id → empleados.id`, `servicio_id → servicios.id` |
-| `ventas_detalle` | `id bigint PK`, `venta_id bigint FK?`, `servicio_id bigint FK?`, `producto_id bigint FK?`, `servicio_nombre`, `producto_nombre`, `nombre`, `cantidad integer DEFAULT 1`, `precio_unitario numeric DEFAULT 0`, `created_at` | `venta_id → ventas.id`, `servicio_id → servicios.id`, `producto_id → productos.id` |
-
-### Reseñas y configuración
-
-| Tabla | Columnas clave | Relaciones (inferidas) |
-|---|---|---|
-| `resenas` | `id bigint PK`, `cliente_id bigint FK?`, `empleado_id bigint FK?`, `nombre text`, `comentario text`, `calificacion integer DEFAULT 5`, `created_at`, `creado_en` | `cliente_id → clientes.id`, `empleado_id → empleados.id` |
-| `configuracion_negocio` | `id bigint PK`, datos del negocio, `wompi_*`, `anticipo_*`, `fidelidad_*`, `mensajes_*`, `pago_*`, `updated_at` | Tabla de configuración (singleton lógico, `id=1`) |
-| `horarios_negocio` | `id bigint PK`, `dia_semana`, `hora_apertura`, `hora_cierre`, `activo boolean` | Configuración de horario general |
 
 ### Tablas auxiliares / legado (presentes en BD)
 
-| Tabla | Propósito probable |
-|---|---|
-| `auditoria` | Registro de acciones del sistema |
-| `categorias` | Categorías (legado/genérica) |
-| `configuracion` | Configuración antigua/simple |
-| `contacto` | Mensajes de contacto |
-| `detalle_pedido`, `pedidos`, `pedido_items` | Flujo de pedidos (legado/paralelo a ventas) |
-| `horarios` | Horarios (variante/legado) |
-| `notificaciones` | Notificaciones por usuario (`usuario_id uuid`) |
-| `perfiles` | Perfiles (legado/paralelo a `usuarios`) |
-| `testimonios` | Testimonios públicos |
+- `auditoria` — registro de acciones
+- `categorias` — categorías (legado)
+- `configuracion` — configuración antigua/simple
+- `contacto` — mensajes de contacto
+- `detalle_pedido`, `pedidos`, `pedido_items` — flujo de pedidos (legado/paralelo a ventas)
+- `horarios` — horarios (variante/legado)
+- `notificaciones` — notificaciones por usuario (`usuario_id uuid`)
+- `perfiles` — perfiles (legado/paralelo a `usuarios`)
+- `testimonios` — testimonios públicos
 
 ## 3) Notas de normalización / observaciones
 
