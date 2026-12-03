@@ -206,9 +206,10 @@
       currency: firma.currency || 'COP',
       'amount-in-cents': String(firma.amountInCents),
       reference: firma.reference,
-      'signature:integrity': firma.signature,
-      'redirect-url': retorno
+      'signature:integrity': firma.signature
     });
+    // Wompi producción rechaza redirect-url que no sea HTTPS (localhost http da 403 en CloudFront)
+    if (retorno.startsWith('https://')) params.set('redirect-url', retorno);
     return 'https://checkout.wompi.co/p/?' + params.toString();
   }
 
